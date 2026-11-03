@@ -1,5 +1,6 @@
 package com.thronerush.view.screen;
 
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -10,6 +11,8 @@ import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.thronerush.model.Knight;
+import com.thronerush.view.input.KeyController;
 import com.thronerush.view.render.KnightRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
@@ -29,9 +32,9 @@ public class GameScreen implements Screen {
     private OrthographicCamera camera;
     private FitViewport viewport;
     private SpriteBatch batch;
-    private KnightRenderer knight1;
-    private float knight1X;
-    private float knight1Y;
+    private KnightRenderer knight1Renderer;   // la vue (dessin)
+    private Knight knight1;
+    private KeyController knight1Controller;
 
     @Override
     public void show() {
@@ -42,12 +45,12 @@ public class GameScreen implements Screen {
         camera.position.set(START_X, VIEW_HEIGHT / 2f, 0f);
 
         batch = new SpriteBatch();
-        knight1 = new KnightRenderer("colour1");
-        // Le chargeur inverse déjà l'axe Y : (x, y) est en coordonnées LibGDX, origine en bas.
+        knight1Renderer = new KnightRenderer("colour1");
         MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
         MapProperties props = spawn.getProperties();
-        knight1X = props.get("x", Float.class);
-        knight1Y = props.get("y", Float.class);
+        knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class));
+        // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
+        knight1Controller = new KeyController(knight1, Input.Keys.A, Input.Keys.D);
     }
 
     @Override
@@ -56,11 +59,14 @@ public class GameScreen implements Screen {
         viewport.apply();
         camera.update();
         mapRenderer.setView(camera);
+        knight1Controller.update();
+        knight1.update(delta);
+
         mapRenderer.render(BACK_LAYERS);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
-        knight1.render(batch, delta, knight1X, knight1Y);
+        knight1Renderer.render(batch, delta, knight1.getX(), knight1.getY());
         batch.end();
 
         mapRenderer.render(FRONT_LAYERS);
@@ -92,13 +98,15 @@ public class GameScreen implements Screen {
 
     @Override
     public void dispose() {
-        if (knight1 != null) knight1.dispose();
+        if (knight1Renderer != null) knight1Renderer.dispose();
         if (batch != null) batch.dispose();
         if (mapRenderer != null) mapRenderer.dispose();
         if (map != null) map.dispose();
         mapRenderer = null;
         map = null;
         knight1 = null;
+        knight1Renderer = null;
+        knight1Controller = null;
         batch = null;
     }
 }

@@ -67,4 +67,4 @@ subprojects {
   }
 }
 
-eclipse.project.name = appName + '-parent'
+eclipse.project.name = 'ThroneRush' + '-parent'
