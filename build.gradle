@@ -57,7 +57,7 @@ configure(subprojects) {
 
 subprojects {
   version = "$projectVersion"
-  ext.appName = '2dGame'
+  ext.appName = 'ThroneRush'
   repositories {
     mavenCentral()
     // You may want to remove the following line if you have errors downloading dependencies.
@@ -67,4 +67,4 @@ subprojects {
   }
 }
 
-eclipse.project.name = '2dGame' + '-parent'
+eclipse.project.name = 'ThroneRush' + '-parent'
