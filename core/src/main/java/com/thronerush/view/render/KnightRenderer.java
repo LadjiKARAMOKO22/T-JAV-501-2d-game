@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
+import com.thronerush.config.GameConfig;
 import com.thronerush.model.Knight;
 
 /** Dessine un chevalier animé à partir d'une planche de sprites FreeKnight. */
@@ -16,10 +17,13 @@ public class KnightRenderer implements Disposable {
     private final Texture idleSheet;
     private final Texture runSheet;
     private final Texture crouchSheet;
+    private final Texture rollSheet;
 
     private final Animation<TextureRegion> idle;
     private final Animation<TextureRegion> run;
     private final Animation<TextureRegion> crouch;
+    private final Animation<TextureRegion> roll;
+
     /** Animation jouée à l'image précédente, pour détecter un changement. */
     private Animation<TextureRegion> currentAnimation;
     private float stateTime;
@@ -36,10 +40,16 @@ public class KnightRenderer implements Disposable {
         run = new Animation<>(FRAME_DURATION, runFrames);
         run.setPlayMode(Animation.PlayMode.LOOP);
 
-    crouchSheet = new Texture("characters/knight/" + colour + "/_CrouchFull.png");
+        crouchSheet = new Texture("characters/knight/" + colour + "/_CrouchFull.png");
         TextureRegion[] crouchFrames = TextureRegion.split(crouchSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         crouch = new Animation<>(FRAME_DURATION, crouchFrames);
         crouch.setPlayMode(Animation.PlayMode.NORMAL);
+
+        rollSheet = new Texture("characters/knight/" + colour + "/_Roll.png");
+        TextureRegion[] rollFrames = TextureRegion.split(rollSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
+        roll = new Animation<>(GameConfig.ROLL_DURATION / rollFrames.length, rollFrames);
+        roll.setPlayMode(Animation.PlayMode.NORMAL);
+
     }
 
     /**
@@ -48,7 +58,9 @@ public class KnightRenderer implements Disposable {
      */
     public void draw(SpriteBatch batch, float delta, Knight knight) {
         Animation<TextureRegion> animation;
-        if (knight.isCrouching()) {
+        if (knight.isRolling()) {
+            animation = roll;
+        } else if (knight.isCrouching()) {
             animation = crouch;
         } else if (knight.isMoving()) {
             animation = run;
@@ -77,5 +89,6 @@ public class KnightRenderer implements Disposable {
         idleSheet.dispose();
         runSheet.dispose();
         crouchSheet.dispose();
+        rollSheet.dispose();
     }
 }
