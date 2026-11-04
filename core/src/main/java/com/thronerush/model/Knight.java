@@ -1,5 +1,8 @@
 package com.thronerush.model;
 
+import com.thronerush.config.GameConfig;
+
+/** Chevalier du modèle : position, vitesse et direction. Java pur, sans LibGDX. */
 public class Knight {
   private float x, y;
   private float velocityX;
@@ -10,10 +13,19 @@ public class Knight {
     this.y = y;
   }
 
-  public void setVelocityX(float vx) {
-    this.velocityX = vx;
-    if (vx!=0){
-      facingRight = vx > 0;
+  /**
+   * Fait courir le chevalier, ou l'arrête.
+   *
+   * @param direction -1 pour la gauche, 0 pour s'arrêter, +1 pour la droite
+   * @throws IllegalArgumentException si la direction n'est pas -1, 0 ou 1
+   */
+  public void move(int direction) {
+    if (direction < -1 || direction > 1) {
+      throw new IllegalArgumentException("direction doit valoir -1, 0 ou 1 : " + direction);
+    }
+    velocityX = direction * GameConfig.RUN_SPEED;
+    if (direction != 0) {
+      facingRight = direction > 0;
     }
   }
 
@@ -31,5 +43,9 @@ public class Knight {
 
   public boolean isFacingRight() {
     return facingRight;
+  }
+
+  public boolean isMoving() {
+    return velocityX != 0;
   }
 }

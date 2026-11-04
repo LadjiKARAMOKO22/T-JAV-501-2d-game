@@ -11,6 +11,8 @@ import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.thronerush.input.Controller;
+import com.thronerush.input.command.Command;
 import com.thronerush.model.Knight;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.render.KnightRenderer;
@@ -34,7 +36,7 @@ public class GameScreen implements Screen {
     private SpriteBatch batch;
     private KnightRenderer knight1Renderer;   // la vue (dessin)
     private Knight knight1;
-    private KeyController knight1Controller;
+    private Controller knight1Controller;
 
     @Override
     public void show() {
@@ -50,7 +52,7 @@ public class GameScreen implements Screen {
         MapProperties props = spawn.getProperties();
         knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class));
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
-        knight1Controller = new KeyController(knight1, Input.Keys.A, Input.Keys.D);
+        knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D);
     }
 
     @Override
@@ -59,17 +61,24 @@ public class GameScreen implements Screen {
         viewport.apply();
         camera.update();
         mapRenderer.setView(camera);
-        knight1Controller.update();
+        readInput();
         knight1.update(delta);
 
         mapRenderer.render(BACK_LAYERS);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
-        knight1Renderer.render(batch, delta, knight1.getX(), knight1.getY());
+        knight1Renderer.draw(batch, delta, knight1);
         batch.end();
 
         mapRenderer.render(FRONT_LAYERS);
+    }
+
+    /** Applique au chevalier les commandes produites par son contrôleur. */
+    private void readInput() {
+        for (Command command : knight1Controller.poll()) {
+            command.execute(knight1);
+        }
     }
 
     @Override

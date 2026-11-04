@@ -1,31 +1,34 @@
 package com.thronerush.view.input;
 
-import com.badlogic.gdx.Gdx;
-import com.thronerush.config.GameConfig;
-import com.thronerush.model.Knight;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Lit le clavier à chaque image et pilote un chevalier. */
-public class KeyController {
-    private final Knight knight;
+import com.badlogic.gdx.Gdx;
+import com.thronerush.input.Controller;
+import com.thronerush.input.command.Command;
+import com.thronerush.input.command.MoveCommand;
+
+/** Lit le clavier à chaque image et le traduit en commandes. */
+public class KeyController implements Controller {
     private final int leftKey;
     private final int rightKey;
 
     /**
-     * @param knight   chevalier à piloter
      * @param leftKey  touche pour aller à gauche (constante de {@link com.badlogic.gdx.Input.Keys})
      * @param rightKey touche pour aller à droite
      */
-    public KeyController(Knight knight, int leftKey, int rightKey) {
-        this.knight = knight;
+    public KeyController(int leftKey, int rightKey) {
         this.leftKey = leftKey;
         this.rightKey = rightKey;
     }
 
-    /** À appeler à chaque image, avant {@link Knight#update(float)}. */
-    public void update() {
+    @Override
+    public List<Command> poll() {
+        List<Command> commands = new ArrayList<>();
         int direction = 0;
         if (Gdx.input.isKeyPressed(leftKey)) direction -= 1;
         if (Gdx.input.isKeyPressed(rightKey)) direction += 1;
-        knight.setVelocityX(direction * GameConfig.RUN_SPEED);
+        commands.add(new MoveCommand(direction));
+        return commands;
     }
 }
