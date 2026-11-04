@@ -7,6 +7,7 @@ public class Knight {
   private float x, y;
   private float velocityX;
   private boolean facingRight = true;
+  private boolean crouching;
 
   public Knight(float x, float y) {
     this.x = x;
@@ -29,10 +30,21 @@ public class Knight {
     }
   }
 
-  public void update(float delta) {
-    x += velocityX * delta; // Déplacement horizontal distance = vitesse * temps
+  /** @param down true pour s'accroupir, false pour se redresser */
+  public void crouch(boolean down) {
+    crouching = down;
   }
 
+  public void update(float delta) {
+    if(!crouching){
+      x += velocityX * delta; // Déplacement horizontal distance = vitesse * temps
+    }
+  }
+
+  public boolean isCrouching() {
+    return crouching;
+  }
+  
   public float getX() {
     return x;
   }
@@ -46,6 +58,7 @@ public class Knight {
   }
 
   public boolean isMoving() {
-    return velocityX != 0;
+    return velocityX != 0 && !crouching;
   }
+
 }

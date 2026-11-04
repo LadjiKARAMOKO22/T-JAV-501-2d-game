@@ -15,9 +15,11 @@ public class KnightRenderer implements Disposable {
 
     private final Texture idleSheet;
     private final Texture runSheet;
+    private final Texture crouchSheet;
 
     private final Animation<TextureRegion> idle;
     private final Animation<TextureRegion> run;
+    private final Animation<TextureRegion> crouch;
     /** Animation jouée à l'image précédente, pour détecter un changement. */
     private Animation<TextureRegion> currentAnimation;
     private float stateTime;
@@ -34,6 +36,10 @@ public class KnightRenderer implements Disposable {
         run = new Animation<>(FRAME_DURATION, runFrames);
         run.setPlayMode(Animation.PlayMode.LOOP);
 
+    crouchSheet = new Texture("characters/knight/" + colour + "/_CrouchFull.png");
+        TextureRegion[] crouchFrames = TextureRegion.split(crouchSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
+        crouch = new Animation<>(FRAME_DURATION, crouchFrames);
+        crouch.setPlayMode(Animation.PlayMode.NORMAL);
     }
 
     /**
@@ -41,7 +47,15 @@ public class KnightRenderer implements Disposable {
      * Choisit l'animation selon son mouvement et le retourne s'il regarde à gauche.
      */
     public void draw(SpriteBatch batch, float delta, Knight knight) {
-        Animation<TextureRegion> animation = knight.isMoving() ? run : idle;
+        Animation<TextureRegion> animation;
+        if (knight.isCrouching()) {
+            animation = crouch;
+        } else if (knight.isMoving()) {
+            animation = run;
+        } else {
+            animation = idle;
+        }
+
         if (animation != currentAnimation) {
             // Nouvelle animation : on la démarre à sa première image.
             currentAnimation = animation;
@@ -62,5 +76,6 @@ public class KnightRenderer implements Disposable {
     public void dispose() {
         idleSheet.dispose();
         runSheet.dispose();
+        crouchSheet.dispose();
     }
 }

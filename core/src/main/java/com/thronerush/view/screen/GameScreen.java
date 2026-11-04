@@ -52,7 +52,7 @@ public class GameScreen implements Screen {
         MapProperties props = spawn.getProperties();
         knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class));
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
-        knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D);
+        knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S);
     }
 
     @Override
