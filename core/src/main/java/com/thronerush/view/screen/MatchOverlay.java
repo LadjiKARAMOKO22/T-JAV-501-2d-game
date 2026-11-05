@@ -1,0 +1,196 @@
+package com.thronerush.view.screen;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.maps.MapObject;
+import com.badlogic.gdx.maps.objects.RectangleMapObject;
+import com.badlogic.gdx.maps.tiled.TiledMap;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.thronerush.model.Knight;
+import com.thronerush.model.PlayerId;
+import com.thronerush.rules.Match;
+import com.thronerush.view.ThroneRushGame;
+import com.thronerush.view.ui.Hud;
+import com.thronerush.view.ui.MenuList;
+import com.thronerush.view.ui.Palette;
+import com.thronerush.view.ui.UiText;
+
+/**
+ * Tout ce qui se superpose à la partie, regroupé hors de {@link GameScreen} :
+ * état du match ({@link Match}), HUD, menu de pause (Échap) et passage à l'écran de victoire.
+ *
+ * <p>Utilisation dans {@code GameScreen} :
+ * <pre>
+ * show()   : overlay = new MatchOverlay(game, map);
+ * render() : overlay.handleInput();
+ *            if (!overlay.isPaused()) { ...mise à jour des chevaliers...; overlay.update(delta, knight1, null); }
+ *            camera.position.x = overlay.getCameraX();
+ *            ...dessin du monde...
+ *            overlay.draw();
+ * resize() : overlay.resize(width, height);
+ * pause()  : overlay.pause();
+ * </pre>
+ */
+public class MatchOverlay {
+    private final ThroneRushGame game;
+    private final Match match;
+    /** Zones « victoire » de la map, indexées par le joueur qui gagne en y entrant. */
+    private final Map<PlayerId, Rectangle> goals = new EnumMap<>(PlayerId.class);
+    private final FitViewport hudViewport;
+    private final Hud hud;
+    private final MenuList pauseMenu;
+    private boolean paused;
+    /** Temps passé dans le menu de pause, pour le clignotement de la sélection. */
+    private float pauseTime;
+    private boolean victoryRequested;
+
+    /** @param map la map de la partie, pour lire les zones « victoire » du calque « zones » */
+    public MatchOverlay(ThroneRushGame game, TiledMap map) {
+        this.game = game;
+        // Seul le joueur 1 existe pour l'instant : il a la priorité dès le coup d'envoi.
+        this.match = new Match(PlayerId.P1);
+        loadGoals(map);
+        hudViewport = new FitViewport(ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT, new OrthographicCamera());
+        hud = new Hud(game.getFonts(), ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT);
+        pauseMenu = new MenuList(game.getFonts().medium(), ThroneRushGame.UI_WIDTH / 2f, 200f, 32f)
+                .add("REPRENDRE", this::resume)
+                .add("RECOMMENCER", game::startMatch)
+                .add("RETOUR AU MENU", game::showMainMenu);
+    }
+
+    /** Lit les rectangles « victoire » ; leur propriété « joueur » vaut 1 ou 2. */
+    private void loadGoals(TiledMap map) {
+        for (MapObject object : map.getLayers().get("zones").getObjects()) {
+            if (!"victoire".equals(object.getName()) || !(object instanceof RectangleMapObject)) {
+                continue;
+            }
+            Integer number = object.getProperties().get("joueur", Integer.class);
+            for (PlayerId player : PlayerId.values()) {
+                if (number != null && number == player.getNumber()) {
+                    goals.put(player, ((RectangleMapObject) object).getRectangle());
+                }
+            }
+        }
+    }
+
+    /** Échap ouvre ou ferme la pause ; en pause, pilote le menu. À appeler au début de render(). */
+    public void handleInput() {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            if (paused) {
+                resume();
+            } else {
+                pause();
+            }
+        } else if (paused) {
+            pauseMenu.update(hudViewport);
+        }
+    }
+
+    /** @return true si le jeu doit rester figé (pause ou match terminé) */
+    public boolean isPaused() {
+        return paused || match.isOver();
+    }
+
+    /**
+     * Fait avancer le match après la mise à jour des chevaliers.
+     *
+     * @param knight1 chevalier du joueur 1
+     * @param knight2 chevalier du joueur 2, ou null tant qu'il n'existe pas
+     */
+    public void update(float delta, Knight knight1, Knight knight2) {
+        if (isPaused()) {
+            return;
+        }
+        match.update(delta);
+        PlayerId priority = match.getPriority();
+        Knight priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
+        if (priorityKnight != null) {
+            match.followPriority(priorityKnight.getX());
+            if (hasReachedGoal(priority, priorityKnight)) {
+                match.reachGoal(priority);
+            }
+        }
+    }
+
+    /** Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse. */
+    private boolean hasReachedGoal(PlayerId player, Knight knight) {
+        Rectangle goal = goals.get(player);
+        if (goal == null) {
+            return false;
+        }
+        return player.getGoalDirection() > 0
+                ? knight.getX() >= goal.x
+                : knight.getX() <= goal.x + goal.width;
+    }
+
+    /** @return abscisse du centre de l'écran où se trouve le joueur prioritaire */
+    public float getCameraX() {
+        return Match.screenCenterX(match.getCurrentScreen());
+    }
+
+    public Match getMatch() {
+        return match;
+    }
+
+    /** Dessine le HUD, puis le menu de pause s'il est ouvert. À appeler après le dessin du monde. */
+    public void draw() {
+        if (paused) {
+            pauseTime += Gdx.graphics.getDeltaTime();
+        }
+        SpriteBatch batch = game.getBatch();
+        ShapeRenderer shapes = game.getShapes();
+        hudViewport.apply();
+        batch.setProjectionMatrix(hudViewport.getCamera().combined);
+        shapes.setProjectionMatrix(hudViewport.getCamera().combined);
+        hud.draw(batch, shapes, match, match.getElapsed());
+        if (paused) {
+            drawPauseMenu(batch, shapes);
+        }
+
+        if (match.isOver() && !victoryRequested) {
+            victoryRequested = true;
+            game.showVictory(match.getWinner());
+        }
+    }
+
+    private void drawPauseMenu(SpriteBatch batch, ShapeRenderer shapes) {
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(Palette.OVERLAY);
+        shapes.rect(0f, 0f, ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT);
+        shapes.end();
+
+        batch.begin();
+        float centerX = ThroneRushGame.UI_WIDTH / 2f;
+        UiText.drawCentered(batch, game.getFonts().large(), "PAUSE", Palette.TITLE, centerX, 268f);
+        pauseMenu.draw(batch, pauseTime);
+        UiText.drawCentered(batch, game.getFonts().small(), "ECHAP : REPRENDRE", Palette.TEXT_DIM, centerX, 40f);
+        batch.end();
+    }
+
+    /** Ouvre le menu de pause (aussi appelé quand la fenêtre est réduite). */
+    public void pause() {
+        if (!match.isOver()) {
+            paused = true;
+            pauseTime = 0f;
+            pauseMenu.setSelected(0);
+        }
+    }
+
+    public void resume() {
+        paused = false;
+    }
+
+    public void resize(int width, int height) {
+        hudViewport.update(width, height, true);
+    }
+}
