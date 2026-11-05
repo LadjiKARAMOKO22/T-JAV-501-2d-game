@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.thronerush.input.Controller;
 import com.thronerush.input.command.Command;
 import com.thronerush.model.Knight;
+import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.render.KnightRenderer;
 
@@ -38,6 +39,14 @@ public class GameScreen implements Screen {
     private Knight knight1;
     private Controller knight1Controller;
 
+    private final ThroneRushGame game;
+    /** HUD, pause et victoire (voir MatchOverlay). */
+    private MatchOverlay overlay;
+
+    public GameScreen(ThroneRushGame game) {
+        this.game = game;
+    }
+
     @Override
     public void show() {
         map = new TmxMapLoader().load("maps/castle.tmx");
@@ -53,25 +62,32 @@ public class GameScreen implements Screen {
         knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class));
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
         knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J);
+        overlay = new MatchOverlay(game, map);
     }
 
     @Override
     public void render(float delta) {
+        overlay.handleInput();
         ScreenUtils.clear(0f, 0f, 0f, 1f);
         viewport.apply();
+        camera.position.x = overlay.getCameraX();   // suit l'écran du joueur prioritaire
         camera.update();
         mapRenderer.setView(camera);
-        readInput();
-        knight1.update(delta);
+        if (!overlay.isPaused()) {
+            readInput();
+            knight1.update(delta);
+            overlay.update(delta, knight1, null);
+        }
 
         mapRenderer.render(BACK_LAYERS);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
-        knight1Renderer.draw(batch, delta, knight1);
+        knight1Renderer.draw(batch, overlay.isPaused() ? 0f : delta, knight1);
         batch.end();
 
         mapRenderer.render(FRONT_LAYERS);
+        overlay.draw();
     }
 
     /** Applique au chevalier les commandes produites par son contrôleur. */
@@ -88,11 +104,13 @@ public class GameScreen implements Screen {
         if(width <= 0 || height <= 0) return;
 
         viewport.update(width, height);
+        overlay.resize(width, height);
     }
 
     @Override
     public void pause() {
         // Invoked when your application is paused.
+        if (overlay != null) overlay.pause();
     }
 
     @Override
@@ -117,5 +135,6 @@ public class GameScreen implements Screen {
         knight1Renderer = null;
         knight1Controller = null;
         batch = null;
+        overlay = null;
     }
 }
