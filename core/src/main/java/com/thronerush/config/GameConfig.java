@@ -21,6 +21,11 @@ public final class GameConfig {
     /** Durée d'affichage du texte « FIGHT » au début du match, en secondes. */
     public static final float FIGHT_BANNER_DURATION = 1f;
 
+    /** Vitesse de saut d'un chevalier, en pixels de map par seconde. */
+    public static final float JUMP_SPEED = 360f;
+    /** Gravité de la physique, en pixels de map par seconde carrée. */
+    public static final float GRAVITY = 900f;
+
     private GameConfig() {
     }
 }

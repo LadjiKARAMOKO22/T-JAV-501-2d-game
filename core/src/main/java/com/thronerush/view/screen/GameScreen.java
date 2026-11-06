@@ -59,9 +59,9 @@ public class GameScreen implements Screen {
         knight1Renderer = new KnightRenderer("colour1");
         MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
         MapProperties props = spawn.getProperties();
-        knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class));
+        knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class), 48);
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
-        knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J);
+        knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W);
         overlay = new MatchOverlay(game, map);
     }
 
