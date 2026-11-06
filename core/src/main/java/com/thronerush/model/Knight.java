@@ -7,7 +7,7 @@ public class Knight {
   private float x, y;
   private float velocityX;
   private float velocityY;
-  private float groundY; //! position verticale du sol sous le chevalier, pour la gravité fix pour l'instant
+  private final float groundY; //! position verticale du sol sous le chevalier, pour la gravité fix pour l'instant
   private boolean facingRight = true;
   private boolean crouching;
   /** Temps restant de la roulade en cours, en secondes. 0 = pas de roulade. */
