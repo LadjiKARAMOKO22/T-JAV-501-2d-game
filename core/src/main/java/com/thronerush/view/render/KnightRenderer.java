@@ -7,6 +7,9 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
 import com.thronerush.config.GameConfig;
 import com.thronerush.model.Knight;
+import com.thronerush.model.AttackHeight;
+import java.util.EnumMap;
+import java.util.Map;
 
 /** Dessine un chevalier animé à partir d'une planche de sprites FreeKnight. */
 public class KnightRenderer implements Disposable {
@@ -31,6 +34,9 @@ public class KnightRenderer implements Disposable {
     /** Animation jouée à l'image précédente, pour détecter un changement. */
     private Animation<TextureRegion> currentAnimation;
     private float stateTime;
+    /** Ressources de coups possédées par ce renderer et indexées par hauteur métier. */
+    private final Map<AttackHeight, Texture> attackSheets = new EnumMap<>(AttackHeight.class);
+    private final Map<AttackHeight, Animation<TextureRegion>> attacks = new EnumMap<>(AttackHeight.class);
 
     /** @param colour dossier de couleur : "colour1" pour J1, "colour2" pour J2 */
     public KnightRenderer(String colour) {
@@ -63,6 +69,10 @@ public class KnightRenderer implements Disposable {
         TextureRegion[] fallFrames = TextureRegion.split(fallSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         fall = new Animation<>(FRAME_DURATION, fallFrames);
         fall.setPlayMode(Animation.PlayMode.NORMAL);
+        // Même découpage que les animations existantes, avec la durée partagée du combat.
+        loadAttack(colour, AttackHeight.HIGH, "_Attack2NoMovement.png");
+        loadAttack(colour, AttackHeight.MID, "_AttackNoMovement.png");
+        loadAttack(colour, AttackHeight.LOW, "_CrouchAttack.png");
 
     }
 
@@ -72,7 +82,10 @@ public class KnightRenderer implements Disposable {
      */
     public void draw(SpriteBatch batch, float delta, Knight knight) {
         Animation<TextureRegion> animation;
-        if (knight.isRolling()) {
+        // L'attaque verrouille les actions : son animation est donc prioritaire.
+        if (knight.isAttacking()) {
+            animation = attacks.get(knight.getAttackHeight());
+        } else if (knight.isRolling()) {
             animation = roll;
         } 
         else if (knight.isRising()) {
@@ -94,7 +107,10 @@ public class KnightRenderer implements Disposable {
             currentAnimation = animation;
             stateTime = 0f;
         }
-        stateTime += delta;
+        // Une seule horloge pour le coup : pas de dérive du rendu, même en pause.
+        // Les mouvements existants gardent leur propre temps d'animation.
+        if (knight.isAttacking()) stateTime = knight.getAttackElapsed();
+        else stateTime += delta;
         TextureRegion frame = animation.getKeyFrame(stateTime);
 
         if (knight.isFacingRight()) {
@@ -105,11 +121,32 @@ public class KnightRenderer implements Disposable {
         }
     }
 
+    /**
+     * Charge une planche d'attaque avec le découpage existant et vérifie son nombre d'images.
+     * @param colour dossier de couleur du chevalier
+     * @param height hauteur qui permettra de retrouver l'animation
+     * @param file planche à une ligne de cellules 120 x 80
+     */
+    private void loadAttack(String colour, AttackHeight height, String file) {
+        Texture sheet = new Texture("characters/knight/" + colour + "/" + file);
+        if (sheet.getWidth() != height.getFrameCount() * FRAME_WIDTH || sheet.getHeight() != FRAME_HEIGHT) {
+            sheet.dispose();
+            throw new IllegalArgumentException("Dimensions de planche incorrectes : " + file);
+        }
+        TextureRegion[] frames = TextureRegion.split(sheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
+        Animation<TextureRegion> animation = new Animation<>(AttackHeight.FRAME_DURATION, frames);
+        animation.setPlayMode(Animation.PlayMode.NORMAL); // un passage, sans boucle
+        attackSheets.put(height, sheet);
+        attacks.put(height, animation);
+    }
+
     @Override
     public void dispose() {
         idleSheet.dispose();
         runSheet.dispose();
         crouchSheet.dispose();
         rollSheet.dispose();
+        // Libération des trois nouvelles textures lorsque l'écran de jeu est fermé.
+        for (Texture sheet : attackSheets.values()) sheet.dispose();
     }
 }

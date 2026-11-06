@@ -31,7 +31,7 @@ import com.thronerush.view.ui.UiText;
  * <pre>
  * show()   : overlay = new MatchOverlay(game, map);
  * render() : overlay.handleInput();
- *            if (!overlay.isPaused()) { ...mise à jour des chevaliers...; overlay.update(delta, knight1, null); }
+ *            if (!overlay.isPaused()) { ...mise à jour des chevaliers...; overlay.update(delta, knight1, knight2); }
  *            camera.position.x = overlay.getCameraX();
  *            ...dessin du monde...
  *            overlay.draw();
@@ -55,7 +55,7 @@ public class MatchOverlay {
     /** @param map la map de la partie, pour lire les zones « victoire » du calque « zones » */
     public MatchOverlay(ThroneRushGame game, TiledMap map) {
         this.game = game;
-        // Seul le joueur 1 existe pour l'instant : il a la priorité dès le coup d'envoi.
+        // Priorité initiale J1 conservée ; la future priorité neutre fera l'objet d'une autre intervention.
         this.match = new Match(PlayerId.P1);
         loadGoals(map);
         hudViewport = new FitViewport(ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT, new OrthographicCamera());
@@ -103,7 +103,7 @@ public class MatchOverlay {
      * Fait avancer le match après la mise à jour des chevaliers.
      *
      * @param knight1 chevalier du joueur 1
-     * @param knight2 chevalier du joueur 2, ou null tant qu'il n'existe pas
+     * @param knight2 chevalier du joueur 2 (null reste accepté pour les appels antérieurs)
      */
     public void update(float delta, Knight knight1, Knight knight2) {
         if (isPaused()) {
