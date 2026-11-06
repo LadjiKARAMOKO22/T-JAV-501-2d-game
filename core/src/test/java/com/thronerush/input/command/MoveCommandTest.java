@@ -14,7 +14,7 @@ class MoveCommandTest {
 
     @Test
     void moveRightAdvancesAtRunSpeed() {
-        Knight knight = new Knight(0f, 0f);
+        Knight knight = new Knight(0f, 0f, 48);
         new MoveCommand(1).execute(knight);
         knight.update(1f);
         assertEquals(GameConfig.RUN_SPEED, knight.getX(), 0.001f);
@@ -23,7 +23,7 @@ class MoveCommandTest {
 
     @Test
     void moveLeftGoesBackAndFacesLeft() {
-        Knight knight = new Knight(0f, 0f);
+        Knight knight = new Knight(0f, 0f,48 );
         new MoveCommand(-1).execute(knight);
         knight.update(1f);
         assertEquals(-GameConfig.RUN_SPEED, knight.getX(), 0.001f);
@@ -32,7 +32,7 @@ class MoveCommandTest {
 
     @Test
     void stopKeepsPositionAndDirection() {
-        Knight knight = new Knight(10f, 0f);
+        Knight knight = new Knight(10f, 0f, 48);
         new MoveCommand(-1).execute(knight);
         new MoveCommand(0).execute(knight);
         knight.update(1f);
@@ -43,7 +43,7 @@ class MoveCommandTest {
 
     @Test
     void rejectsInvalidDirection() {
-        Knight knight = new Knight(0f, 0f);
+        Knight knight = new Knight(0f, 0f, 48);
         assertThrows(IllegalArgumentException.class, () -> new MoveCommand(5).execute(knight));
     }
 }
