@@ -18,12 +18,16 @@ public class KnightRenderer implements Disposable {
     private final Texture runSheet;
     private final Texture crouchSheet;
     private final Texture rollSheet;
+    private final Texture jumpSheet;
+    private final Texture fallSheet;
+
 
     private final Animation<TextureRegion> idle;
     private final Animation<TextureRegion> run;
     private final Animation<TextureRegion> crouch;
     private final Animation<TextureRegion> roll;
-
+    private final Animation<TextureRegion> jump;
+    private final Animation<TextureRegion> fall;
     /** Animation jouée à l'image précédente, pour détecter un changement. */
     private Animation<TextureRegion> currentAnimation;
     private float stateTime;
@@ -50,6 +54,16 @@ public class KnightRenderer implements Disposable {
         roll = new Animation<>(GameConfig.ROLL_DURATION / rollFrames.length, rollFrames);
         roll.setPlayMode(Animation.PlayMode.NORMAL);
 
+        jumpSheet = new Texture("characters/knight/" + colour + "/_Jump.png");
+        TextureRegion[] jumpFrames = TextureRegion.split(jumpSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
+        jump = new Animation<>(FRAME_DURATION, jumpFrames);
+        jump.setPlayMode(Animation.PlayMode.NORMAL);
+
+        fallSheet = new Texture("characters/knight/" + colour + "/_JumpFallInbetween.png");
+        TextureRegion[] fallFrames = TextureRegion.split(fallSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
+        fall = new Animation<>(FRAME_DURATION, fallFrames);
+        fall.setPlayMode(Animation.PlayMode.NORMAL);
+
     }
 
     /**
@@ -60,7 +74,14 @@ public class KnightRenderer implements Disposable {
         Animation<TextureRegion> animation;
         if (knight.isRolling()) {
             animation = roll;
-        } else if (knight.isCrouching()) {
+        } 
+        else if (knight.isRising()) {
+            animation = jump;
+        }
+        else if (knight.isFalling()) {
+            animation = fall;
+        }
+        else if (knight.isCrouching()) {
             animation = crouch;
         } else if (knight.isMoving()) {
             animation = run;

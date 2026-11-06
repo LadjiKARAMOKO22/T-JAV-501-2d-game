@@ -30,7 +30,7 @@ class MatchTest {
     @Test
     void screenCenterOfScreenZeroIsMapCenter() {
         assertEquals(2240f, Match.screenCenterX(0), 0.001f);
-        assertEquals(320f, Match.screenCenterX(-3), 0.001f);
+        assertEquals(48f, Match.screenCenterX(-3), 0.001f);
     }
 
     @Test

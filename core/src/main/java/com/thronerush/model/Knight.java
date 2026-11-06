@@ -6,14 +6,17 @@ import com.thronerush.config.GameConfig;
 public class Knight {
   private float x, y;
   private float velocityX;
+  private float velocityY;
+  private float groundY; //! position verticale du sol sous le chevalier, pour la gravité fix pour l'instant
   private boolean facingRight = true;
   private boolean crouching;
   /** Temps restant de la roulade en cours, en secondes. 0 = pas de roulade. */
   private float rollTimer;
 
-  public Knight(float x, float y) {
+  public Knight(float x, float y, float groundY) {
     this.x = x;
     this.y = y;
+    this.groundY = groundY;
   }
 
   /**
@@ -30,13 +33,28 @@ public class Knight {
       facingRight = direction > 0;
     }
     velocityX = direction * GameConfig.RUN_SPEED;
-    if (direction != 0) {
-      facingRight = direction > 0;
-    }
   }
 
+  public boolean isOnGround() {
+    return y <= groundY;
+  }
+
+  public void jump() {
+    if (isRolling() || !isOnGround()) {
+        return;
+      }
+    velocityY = GameConfig.JUMP_SPEED;
+  }
+
+  public boolean isRising() {
+    return velocityY > 0;
+  }
+
+  public boolean isFalling() {
+    return velocityY < 0;
+  }
   public void roll() {
-    if (isRolling()) {
+    if (isRolling() || !isOnGround()) {
       return; // déjà en train de rouler
     }
     rollTimer = GameConfig.ROLL_DURATION;
@@ -48,10 +66,20 @@ public class Knight {
 
   /** @param down true pour s'accroupir, false pour se redresser */
   public void crouch(boolean down) {
+    if(!isOnGround()){
+      return; // ne peut pas s'accroupir en l'air
+    }
     crouching = down;
   }
 
   public void update(float delta) {
+    // Gravité
+    velocityY -= GameConfig.GRAVITY * delta;
+    y += velocityY * delta;
+    if (y < groundY) {
+      y = groundY;
+      velocityY = 0;
+    }
     if (isRolling()) {
       float direction = facingRight ? 1f : -1f;
       x += direction * GameConfig.ROLL_SPEED * delta;
