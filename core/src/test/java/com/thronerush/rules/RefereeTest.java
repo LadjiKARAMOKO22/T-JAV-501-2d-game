@@ -24,9 +24,9 @@ class RefereeTest {
             List.of(new Box(3200f, 0f, 320f, 48f), new Box(3568f, 0f, 272f, 48f)),
             List.of(),
             List.of(new Box(3520f, 0f, 48f, 32f)));
-    /** Bords de réapparition de l'écran +2, à 48 px des bords. */
-    private static final float LEFT_EDGE = 3248f;
-    private static final float RIGHT_EDGE = 3792f;
+    /** Bords de réapparition de l'écran +2 : corps à 32 px des bords, donc centre à 42 px. */
+    private static final float LEFT_EDGE = 3242f;
+    private static final float RIGHT_EDGE = 3798f;
 
     private Match match;
     private Referee referee;
@@ -106,7 +106,7 @@ class RefereeTest {
         freshReferee.update(knight1, knight2);
 
         assertEquals(1, fresh.getCurrentScreen());
-        assertEquals(3152f, knight2.getX(), 0.001f);
+        assertEquals(3158f, knight2.getX(), 0.001f);
         assertFalse(knight2.isProtected());               // simple replacement : pas de protection
     }
 

@@ -58,8 +58,9 @@ public class Hud {
      */
     public void draw(SpriteBatch batch, ShapeRenderer shapes, Match match, float fightTime) {
         PlayerId priority = match.getPriority();
-        Color priorityColor = Palette.of(priority);
-        boolean arrowVisible = match.getElapsed() % BLINK_PERIOD < BLINK_VISIBLE;
+        // La phase neutre ne désigne aucun joueur : case centrale neutre et aucune flèche GO.
+        Color priorityColor = priority == null ? Palette.TEXT_DIM : Palette.of(priority);
+        boolean arrowVisible = priority != null && match.getElapsed() % BLINK_PERIOD < BLINK_VISIBLE;
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -161,6 +162,8 @@ public class Hud {
         }
         int seconds = (int) Math.ceil(match.getRespawnRemaining());
         String text = "J" + respawning.getNumber() + " REAPPARAIT DANS " + seconds;
+        // Un délai expiré peut attendre un support libre : ne pas annoncer une réapparition impossible.
+        if (match.isRespawnReady()) text = "J" + respawning.getNumber() + " ATTEND UNE POSITION LIBRE";
         UiText.drawCentered(batch, fonts.small(), text, Palette.of(respawning), width / 2f,
                 indicatorBottom() - 8f);
     }

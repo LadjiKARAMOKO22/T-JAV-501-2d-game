@@ -2,6 +2,7 @@ package com.thronerush.rules;
 
 import com.thronerush.config.GameConfig;
 import com.thronerush.model.Knight;
+import com.thronerush.model.KnightBoxes;
 import com.thronerush.model.PlayerId;
 
 /**
@@ -20,11 +21,13 @@ public class RespawnPolicy {
     }
 
     /**
-     * Abscisse de réapparition : bord de l'écran du côté où avance le prioritaire,
-     * en retrait de {@link GameConfig#RESPAWN_EDGE_MARGIN}.
+     * Abscisse de réapparition : bord de l'écran du côté où avance le prioritaire.
+     * Comme dans MatchGameplay, la marge {@link GameConfig#RESPAWN_EDGE_MARGIN} sépare le bord
+     * du corps (et non son centre) du bord de l'écran : sur le dernier écran, il reste devant le trône.
      */
     public static float respawnX(int screenIndex, PlayerId priority) {
-        float halfWidth = GameConfig.SCREEN_WIDTH / 2f - GameConfig.RESPAWN_EDGE_MARGIN;
+        float halfWidth = GameConfig.SCREEN_WIDTH / 2f - GameConfig.RESPAWN_EDGE_MARGIN
+                - KnightBoxes.bodyHalfWidth();
         return Match.screenCenterX(screenIndex) + priority.getGoalDirection() * halfWidth;
     }
 

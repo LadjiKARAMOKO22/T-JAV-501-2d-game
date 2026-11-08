@@ -16,14 +16,14 @@ class RespawnPolicyTest {
     @Test
     void respawnsAtRightEdgeWhenP1HasPriority() {
         // Écran +1 : x de 2560 à 3200, bord droit moins la marge de 48.
-        assertEquals(3152f, RespawnPolicy.respawnX(1, PlayerId.P1), 0.001f);
+        assertEquals(3158f, RespawnPolicy.respawnX(1, PlayerId.P1), 0.001f);
         assertFalse(RespawnPolicy.respawnFacingRight(PlayerId.P1));
     }
 
     @Test
     void respawnsAtLeftEdgeWhenP2HasPriority() {
         // Écran -1 : x de 1280 à 1920, bord gauche plus la marge de 48.
-        assertEquals(1328f, RespawnPolicy.respawnX(-1, PlayerId.P2), 0.001f);
+        assertEquals(1322f, RespawnPolicy.respawnX(-1, PlayerId.P2), 0.001f);
         assertTrue(RespawnPolicy.respawnFacingRight(PlayerId.P2));
     }
 
@@ -40,7 +40,7 @@ class RespawnPolicyTest {
         opponent.attack(AttackHeight.MID);
         new RespawnPolicy(48f).respawnAhead(opponent, PlayerId.P1, 1);
 
-        assertEquals(3152f, opponent.getX(), 0.001f);
+        assertEquals(3158f, opponent.getX(), 0.001f);
         assertEquals(48f, opponent.getY(), 0.001f);
         assertFalse(opponent.isFacingRight());
         assertFalse(opponent.isAttacking());

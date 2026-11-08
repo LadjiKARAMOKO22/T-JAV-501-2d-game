@@ -14,12 +14,14 @@ public class Match {
     private float respawnTimer;
     private PlayerId winner;
     private float elapsed;
+    /** Séries indépendantes, indexées par l'identité du joueur et conservées à la réapparition. */
+    private final int[] consecutiveDeaths = new int[PlayerId.values().length];
 
-    /** @param initialPriority joueur qui a la priorité au coup d'envoi */
+    /** Commence le duel central sans priorité ; le premier kill ouvre la progression. */
+    public Match() { this(null); }
+
+    /** @param initialPriority joueur prioritaire, ou null pour le duel initial neutre */
     public Match(PlayerId initialPriority) {
-        if (initialPriority == null) {
-            throw new IllegalArgumentException("la priorité initiale ne peut pas être null");
-        }
         this.priority = initialPriority;
     }
 
@@ -44,17 +46,16 @@ public class Match {
         }
         elapsed += delta;
         if (respawningPlayer != null) {
-            respawnTimer -= delta;
-            if (respawnTimer <= 0f) {
-                respawnTimer = 0f;
-                respawningPlayer = null;
-            }
+            respawnTimer = Math.max(0f, respawnTimer - delta);
+            // Le joueur reste en attente à zéro jusqu'à la confirmation d'un placement sûr.
+            if (respawnTimer < 0.000001f) respawnTimer = 0f;
         }
     }
 
     /**
-     * Un joueur meurt (chute dans un trou, plus tard un coup d'épée) : l'adversaire prend la priorité.
+     * Un joueur meurt en tombant dans un trou : l'adversaire prend la priorité.
      * Pas de délai : le mort réapparaît dans la même image (voir {@link Referee}).
+     * Un coup d'épée passe, lui, par {@link #registerKill} et son délai de réapparition.
      *
      * @return false si le match est déjà terminé
      */
@@ -73,10 +74,11 @@ public class Match {
      * La caméra suit le joueur prioritaire : on passe sur l'écran où il se trouve.
      *
      * @return true si le prioritaire vient d'entrer dans un écran plus proche de son trône.
-     *         Un recul vers un écran déjà traversé renvoie false.
+     *         Un recul vers un écran déjà traversé renvoie false, tout comme l'absence de priorité
+     *         (duel central avant le premier kill : la caméra reste sur l'écran 0).
      */
     public boolean followPriority(float priorityKnightX) {
-        if (isOver()) {
+        if (isOver() || priority == null) {
             return false;
         }
         int previous = currentScreen;
@@ -96,11 +98,57 @@ public class Match {
 
     /** Lance le compte à rebours de réapparition d'un joueur tué. */
     public void startRespawn(PlayerId player, float delay) {
-        if (player == null || delay < 0f) {
+        if (player == null || !Float.isFinite(delay) || delay < 0f) {
             throw new IllegalArgumentException("joueur null ou délai négatif");
         }
         respawningPlayer = player;
         respawnTimer = delay;
+    }
+
+    /**
+     * Enregistre un kill déjà validé par le combat et donne la priorité à son auteur.
+     * Une attente existante interdit de compter à nouveau le même décès.
+     * @param killer joueur vivant qui vient de toucher
+     * @param victim adversaire tué
+     * @return true si le kill a été enregistré, false après victoire ou pendant une attente
+     */
+    public boolean registerKill(PlayerId killer, PlayerId victim) {
+        if (killer == null || victim != killer.opponent()) {
+            throw new IllegalArgumentException("le kill doit concerner deux adversaires");
+        }
+        if (isOver() || respawningPlayer != null) return false;
+        consecutiveDeaths[victim.ordinal()]++;
+        consecutiveDeaths[killer.ordinal()] = 0;
+        givePriority(killer);
+        startRespawn(victim, respawnDelayFor(consecutiveDeaths[victim.ordinal()]));
+        return true;
+    }
+
+    /**
+     * @param deaths nombre de décès consécutifs, au moins un
+     * @return délai GDD : 1 ; 1,5 ; 2 ; 2,5 ; puis 3 secondes au maximum
+     */
+    public static float respawnDelayFor(int deaths) {
+        if (deaths < 1) throw new IllegalArgumentException("au moins un décès requis");
+        return Math.min(GameConfig.RESPAWN_DELAY, GameConfig.RESPAWN_INITIAL_DELAY
+                + (deaths - 1) * GameConfig.RESPAWN_DELAY_INCREMENT);
+    }
+
+    /**
+     * @param player joueur interrogé
+     * @return série persistante de ses décès consécutifs
+     */
+    public int getConsecutiveDeaths(PlayerId player) { return consecutiveDeaths[player.ordinal()]; }
+
+    /** @return true quand une réapparition attend uniquement son placement effectif. */
+    public boolean isRespawnReady() { return respawningPlayer != null && respawnTimer == 0f; }
+
+    /**
+     * Acquitte une réapparition : l'expiration seule ne doit pas perdre l'identité du joueur mort.
+     * @param player joueur effectivement replacé ; aucun effet s'il ne correspond pas à l'attente
+     */
+    public void completeRespawn(PlayerId player) {
+        if (isRespawnReady() && player == respawningPlayer) respawningPlayer = null;
     }
 
     /**
@@ -109,7 +157,7 @@ public class Match {
      * @return true si cette arrivée termine le match
      */
     public boolean reachGoal(PlayerId player) {
-        if (isOver() || player != priority) {
+        if (isOver() || player == null || player != priority) {
             return false;
         }
         winner = player;

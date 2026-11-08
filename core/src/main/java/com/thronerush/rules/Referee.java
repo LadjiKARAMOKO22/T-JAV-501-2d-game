@@ -13,10 +13,16 @@ import com.thronerush.model.PlayerId;
  * </ul>
  * Seule la réapparition après une mort donne une seconde de protection (voir {@link Knight#protect}) ;
  * le replacement au changement d'écran n'en donne pas.
+ * Les morts au coup d'épée (et leur délai) restent gérés par {@link MatchGameplay}.
  */
 public class Referee {
     private final Match match;
     private final RespawnPolicy respawnPolicy;
+    /**
+     * Dernier écran vu par l'arbitre. MatchGameplay peut déjà avoir déplacé la caméra pendant
+     * le combat : comparer à cet écran détecte quand même l'avancée du prioritaire.
+     */
+    private int lastScreen;
 
     public Referee(Match match, RespawnPolicy respawnPolicy) {
         if (match == null || respawnPolicy == null) {
@@ -24,6 +30,7 @@ public class Referee {
         }
         this.match = match;
         this.respawnPolicy = respawnPolicy;
+        this.lastScreen = match.getCurrentScreen();
     }
 
     /**
@@ -43,20 +50,26 @@ public class Referee {
         if (fell2) match.kill(PlayerId.P2);
 
         PlayerId priority = match.getPriority();
+        if (priority == null) {
+            return; // duel central avant le premier kill : pas d'écran à suivre
+        }
         Knight priorityKnight = knightOf(priority, knight1, knight2);
         Knight opponent = knightOf(priority.opponent(), knight1, knight2);
         boolean opponentFell = priority == PlayerId.P1 ? fell2 : fell1;
         boolean priorityFell = priority == PlayerId.P1 ? fell1 : fell2;
-        if (priorityKnight == null) {
+        if (priorityKnight == null || priorityKnight.isDead()) {
             return;
         }
 
         // 2. Caméra sur le prioritaire (vivant : il n'est pas tombé, sauf double chute).
-        boolean advanced = match.followPriority(priorityKnight.getX());
+        match.followPriority(priorityKnight.getX());
         int screen = match.getCurrentScreen();
+        boolean advanced = (screen - lastScreen) * priority.getGoalDirection() > 0;
+        lastScreen = screen;
 
         // 3. Réapparitions sur l'écran courant. Seul un mort est protégé, pas un simple replacement.
-        if (opponent != null && (advanced || opponentFell)) {
+        // Un adversaire tué à l'épée attend son délai : MatchGameplay le replacera.
+        if (opponent != null && !opponent.isDead() && (advanced || opponentFell)) {
             respawnPolicy.respawnAhead(opponent, priority, screen);
             if (opponentFell) opponent.protect();
         }
@@ -68,7 +81,7 @@ public class Referee {
     }
 
     private static boolean hasFallen(Knight knight) {
-        return knight != null && knight.isInDeathZone();
+        return knight != null && !knight.isDead() && knight.isInDeathZone();
     }
 
     private static Knight knightOf(PlayerId player, Knight knight1, Knight knight2) {

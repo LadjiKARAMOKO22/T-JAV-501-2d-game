@@ -23,6 +23,10 @@ public class KnightRenderer implements Disposable {
     private final Texture rollSheet;
     private final Texture jumpSheet;
     private final Texture fallSheet;
+    /** Mort sans déplacement : son mouvement ne doit pas contredire la position du modèle. */
+    private final Texture deathSheet;
+    private final Animation<TextureRegion> death;
+    private long renderedLife;
 
 
     private final Animation<TextureRegion> idle;
@@ -69,6 +73,9 @@ public class KnightRenderer implements Disposable {
         TextureRegion[] fallFrames = TextureRegion.split(fallSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         fall = new Animation<>(FRAME_DURATION, fallFrames);
         fall.setPlayMode(Animation.PlayMode.NORMAL);
+        deathSheet = new Texture("characters/knight/" + colour + "/_DeathNoMovement.png");
+        death = new Animation<>(FRAME_DURATION, TextureRegion.split(deathSheet, FRAME_WIDTH, FRAME_HEIGHT)[0]);
+        death.setPlayMode(Animation.PlayMode.NORMAL); // La dernière image reste affichée, sans boucle.
         // Même découpage que les animations existantes, avec la durée partagée du combat.
         loadAttack(colour, AttackHeight.HIGH, "_Attack2NoMovement.png");
         loadAttack(colour, AttackHeight.MID, "_AttackNoMovement.png");
@@ -81,9 +88,18 @@ public class KnightRenderer implements Disposable {
      * Choisit l'animation selon son mouvement et le retourne s'il regarde à gauche.
      */
     public void draw(SpriteBatch batch, float delta, Knight knight) {
+        // Une mort et une réapparition peuvent survenir entre deux dessins (grand delta).
+        // La génération de vie réinitialise alors aussi l'ancienne animation de repos.
+        if (renderedLife != knight.getLifeSequence()) {
+            renderedLife = knight.getLifeSequence();
+            currentAnimation = null;
+            stateTime = 0f;
+        }
         Animation<TextureRegion> animation;
         // L'attaque verrouille les actions : son animation est donc prioritaire.
-        if (knight.isAttacking()) {
+        if (knight.isDead()) {
+            animation = death;
+        } else if (knight.isAttacking()) {
             animation = attacks.get(knight.getAttackHeight());
         } else if (knight.isRolling()) {
             animation = roll;
@@ -109,7 +125,8 @@ public class KnightRenderer implements Disposable {
         }
         // Une seule horloge pour le coup : pas de dérive du rendu, même en pause.
         // Les mouvements existants gardent leur propre temps d'animation.
-        if (knight.isAttacking()) stateTime = knight.getAttackElapsed();
+        if (knight.isDead()) stateTime = knight.getDeathElapsed();
+        else if (knight.isAttacking()) stateTime = knight.getAttackElapsed();
         else stateTime += delta;
         TextureRegion frame = animation.getKeyFrame(stateTime);
         if (isBlinkedOut(knight)) return;   // l'animation avance quand même pendant le clignotement
@@ -158,6 +175,7 @@ public class KnightRenderer implements Disposable {
         runSheet.dispose();
         crouchSheet.dispose();
         rollSheet.dispose();
+        deathSheet.dispose();
         // Libération des trois nouvelles textures lorsque l'écran de jeu est fermé.
         for (Texture sheet : attackSheets.values()) sheet.dispose();
     }
