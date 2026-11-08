@@ -18,6 +18,14 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.thronerush.input.Controller;
 import com.thronerush.input.command.Command;
 import com.thronerush.model.Knight;
+import com.thronerush.rules.CombatResolver;
+import com.thronerush.rules.CombatResult;
+import com.thronerush.rules.MatchGameplay;
+import com.badlogic.gdx.maps.objects.RectangleMapObject;
+import com.badlogic.gdx.math.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.render.KnightRenderer;
@@ -52,6 +60,10 @@ public class GameScreen implements Screen {
     private MatchOverlay overlay;
     /** Diagnostic visuel uniquement : désactivé au départ et sans influence sur la simulation. */
     private boolean debugBoxes;
+    /** Arbitre neuf à chaque partie ; aucune mémoire d'impact ne traverse un redémarrage. */
+    private CombatResolver combatResolver;
+    private float arenaWidth;
+    private MatchGameplay gameplay;
 
     public GameScreen(ThroneRushGame game) {
         this.game = game;
@@ -60,6 +72,9 @@ public class GameScreen implements Screen {
     @Override
     public void show() {
         map = new TmxMapLoader().load("maps/castle.tmx");
+        arenaWidth = map.getProperties().get("width", Integer.class)
+                * map.getProperties().get("tilewidth", Integer.class);
+        combatResolver = new CombatResolver();
         mapRenderer = new OrthogonalTiledMapRenderer(map);
         camera = new OrthographicCamera();
         viewport = new FitViewport(VIEW_WIDTH, VIEW_HEIGHT, camera);
@@ -81,6 +96,8 @@ public class GameScreen implements Screen {
         knight2Controller = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
                 Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);
         overlay = new MatchOverlay(game, map);
+        gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
+                readTerrainBoxes("collisions", "solide"), readTerrainBoxes("zones", "mort"), arenaWidth);
     }
 
     @Override
@@ -96,9 +113,13 @@ public class GameScreen implements Screen {
         if (!overlay.isPaused()) {
             readInput();
             // Les deux simulations utilisent le même delta, sous la même condition de pause.
-            knight1.update(delta);
-            knight2.update(delta);
+            advanceCombat(delta, knight1, knight2, combatResolver, arenaWidth, gameplay,
+                    result -> Gdx.app.log("Combat", result.toString()));
             overlay.update(delta, knight1, knight2);
+            // Le kill et la transition d'écran peuvent changer la caméra pendant cette mise à jour.
+            camera.position.x = overlay.getCameraX();
+            camera.update();
+            mapRenderer.setView(camera);
         }
 
         mapRenderer.render(BACK_LAYERS);
@@ -114,6 +135,91 @@ public class GameScreen implements Screen {
         // Après les décors avant pour rester visible, avant que le HUD applique sa propre caméra.
         if (debugBoxes) drawDebugBoxes();
         overlay.draw();
+    }
+
+    /**
+     * Coordonne la simulation, séparément du rendu pour permettre un test sans fenêtre.
+     * @param delta temps non suspendu à simuler, fini et positif ou nul
+     * @param first chevalier J1
+     * @param second chevalier J2
+     * @param resolver arbitre de la partie
+     * @param width largeur physique de la carte en pixels
+     * @param events reçoit chaque coup/parade une seule fois (pas les absences de contact)
+     */
+    static void advanceCombat(float delta, Knight first, Knight second, CombatResolver resolver,
+                              float width, Consumer<CombatResult> events) {
+        advanceCombat(delta, first, second, resolver, width, null, events);
+    }
+
+    /**
+     * Variante de la coordination qui applique aussi les conséquences du match.
+     * @param delta secondes de jeu non suspendues
+     * @param first chevalier J1
+     * @param second chevalier J2
+     * @param resolver arbitre commun
+     * @param width largeur de la carte pour le recul existant
+     * @param gameplay règles de match, ou null pour tester le combat isolément
+     * @param events destinataire des événements de coup et parade
+     */
+    static void advanceCombat(float delta, Knight first, Knight second, CombatResolver resolver,
+                              float width, MatchGameplay gameplay, Consumer<CombatResult> events) {
+        if (!Float.isFinite(delta) || delta < 0f) throw new IllegalArgumentException("delta invalide");
+        float remaining = delta;
+        while (remaining > 0f) {
+            // 1/120 s est dix fois plus court qu'une image d'attaque : même un grand delta
+            // traverse les fenêtres actives. Aucune seconde horloge de hitbox n'est introduite.
+            // Hors combat, on conserve le pas de physique historique pour les déplacements.
+            boolean exchange = first.isAttacking() || second.isAttacking()
+                    || first.isParryBlocked() || second.isParryBlocked();
+            // Pendant l'attente, observer l'expiration au bon sous-pas. En dehors des échanges
+            // et des réapparitions, garder le delta physique historique des déplacements.
+            boolean waiting = gameplay != null && gameplay.isWaitingForRespawn();
+            float step = exchange || waiting ? Math.min(remaining, 1f / 120f) : remaining;
+            first.update(step);
+            second.update(step);
+            if (gameplay != null) gameplay.update(step);
+            CombatResult result = resolver.resolve(first, second);
+            if (result.type() == CombatResult.Type.PARRY) {
+                // On éloigne les corps selon leur position, pas selon leur numéro ni leur regard.
+                // En cas de centres confondus, chacun recule selon son propre regard :
+                // même deux états identiques ne sont pas départagés par leur numéro de joueur.
+                float direction = first.getX() < second.getX() ? -1f
+                        : first.getX() > second.getX() ? 1f : first.isFacingRight() ? -1f : 1f;
+                float secondDirection = first.getX() == second.getX()
+                        ? (second.isFacingRight() ? -1f : 1f) : -direction;
+                // Le corps mesure 20 pixels : garder son centre entre 10 et largeur-10
+                // évite de le repousser hors carte. Aucun solveur d'obstacles n'existe encore.
+                first.applyParry(direction * CombatResolver.PARRY_DISTANCE,
+                        CombatResolver.PARRY_DURATION, 10f, width - 10f);
+                second.applyParry(secondDirection * CombatResolver.PARRY_DISTANCE,
+                        CombatResolver.PARRY_DURATION, 10f, width - 10f);
+            }
+            if (result.type() == CombatResult.Type.HIT || result.type() == CombatResult.Type.PARRY) {
+                if (gameplay != null) {
+                    gameplay.handleCombat(result);
+                    gameplay.constrainProgression();
+                }
+                events.accept(result);
+            }
+            remaining -= step;
+        }
+    }
+
+    /**
+     * Convertit les rectangles déjà chargés par TmxMapLoader ; celui-ci a déjà inversé l'axe Y.
+     * @param layer nom du calque d'objets Tiled
+     * @param name nom des objets utiles, sans modifier leur représentation dans la carte
+     * @return géométrie Java pure à transmettre aux règles de réapparition
+     */
+    private List<Box> readTerrainBoxes(String layer, String name) {
+        List<Box> boxes = new ArrayList<>();
+        for (MapObject object : map.getLayers().get(layer).getObjects()) {
+            if (name.equals(object.getName()) && object instanceof RectangleMapObject rectangle) {
+                Rectangle bounds = rectangle.getRectangle();
+                boxes.add(new Box(bounds.x, bounds.y, bounds.width, bounds.height));
+            }
+        }
+        return boxes;
     }
 
     /**
@@ -137,6 +243,7 @@ public class GameScreen implements Screen {
      * @param knight personnage dont les méthodes communes fournissent la géométrie actuelle
      */
     private void drawKnightBoxes(ShapeRenderer shapes, Knight knight) {
+        if (knight.isDead()) return; // Le cadavre n'est plus une zone de combat.
         shapes.setColor(Color.BLUE);
         drawBoxOutline(shapes, knight.getHurtbox());
         Box attack = knight.getAttackHitbox();
@@ -218,5 +325,7 @@ public class GameScreen implements Screen {
         knight2Renderer = null;
         batch = null;
         overlay = null;
+        gameplay = null;
+        combatResolver = null;
     }
 }

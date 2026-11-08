@@ -55,8 +55,8 @@ public class MatchOverlay {
     /** @param map la map de la partie, pour lire les zones « victoire » du calque « zones » */
     public MatchOverlay(ThroneRushGame game, TiledMap map) {
         this.game = game;
-        // Priorité initiale J1 conservée ; la future priorité neutre fera l'objet d'une autre intervention.
-        this.match = new Match(PlayerId.P1);
+        // Le premier kill attribuera la priorité ; la caméra commence donc au duel central.
+        this.match = new Match();
         loadGoals(map);
         hudViewport = new FitViewport(ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT, new OrthographicCamera());
         hud = new Hud(game.getFonts(), ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT);
@@ -100,7 +100,7 @@ public class MatchOverlay {
     }
 
     /**
-     * Fait avancer le match après la mise à jour des chevaliers.
+     * Vérifie l'objectif après la simulation ; les minuteurs sont avancés par MatchGameplay.
      *
      * @param knight1 chevalier du joueur 1
      * @param knight2 chevalier du joueur 2 (null reste accepté pour les appels antérieurs)
@@ -109,10 +109,11 @@ public class MatchOverlay {
         if (isPaused()) {
             return;
         }
-        match.update(delta);
+        // MatchGameplay avance déjà les minuteurs à chaque sous-pas : ne pas les compter deux fois.
         PlayerId priority = match.getPriority();
+        if (priority == null) return;
         Knight priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
-        if (priorityKnight != null) {
+        if (priorityKnight != null && !priorityKnight.isDead()) {
             match.followPriority(priorityKnight.getX());
             if (hasReachedGoal(priority, priorityKnight)) {
                 match.reachGoal(priority);

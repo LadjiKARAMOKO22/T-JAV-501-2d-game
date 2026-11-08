@@ -16,8 +16,14 @@ public final class GameConfig {
     /** Nombre total d'écrans de l'arène. */
     public static final int SCREEN_COUNT = 2 * SCREENS_PER_SIDE + 1;
 
-    /** Durée avant la réapparition d'un chevalier tué, en secondes. */
+    /** Délai maximal avant la réapparition d'un chevalier tué, en secondes. */
     public static final float RESPAWN_DELAY = 3f;
+    /** Premier décès, augmentation par décès consécutif et plafond (RESPAWN_DELAY). */
+    public static final float RESPAWN_INITIAL_DELAY = 1f;
+    public static final float RESPAWN_DELAY_INCREMENT = 0.5f;
+    /** Distance visée devant le prioritaire et marge entre le corps et le bord d'écran. */
+    public static final float RESPAWN_DISTANCE = 200f;
+    public static final float RESPAWN_EDGE_MARGIN = 32f;
     /** Durée d'affichage du texte « FIGHT » au début du match, en secondes. */
     public static final float FIGHT_BANNER_DURATION = 1f;
 

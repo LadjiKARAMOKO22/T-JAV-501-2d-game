@@ -15,6 +15,15 @@ public class Knight {
   /** null hors attaque ; le modèle fournit aussi l'horloge du renderer. */
   private AttackHeight attackHeight;
   private float attackElapsed;
+  /** Identifiant croissant : distingue deux coups, même si aucun repos n'a été observé. */
+  private long attackSequence;
+  /** Blocage de parade ; son horloge avance seulement avec la simulation non suspendue. */
+  private float parryRemaining;
+  /** Une mort fige la physique ; son temps sert uniquement à l'animation non bouclée. */
+  private boolean dead;
+  private float deathElapsed;
+  /** Change à chaque réapparition pour réinitialiser aussi le renderer entre deux dessins. */
+  private long lifeSequence;
 
   public Knight(float x, float y, float groundY) {
     this(x, y, groundY, true);
@@ -45,7 +54,7 @@ public class Knight {
       throw new IllegalArgumentException("direction doit valoir -1, 0 ou 1 : " + direction);
     }
     // Le coup verrouille la vitesse et le regard, même si une touche opposée est maintenue.
-    if (isAttacking()) return;
+    if (dead || isAttacking() || isParryBlocked()) return;
     if (direction != 0 && !isRolling()) {
       facingRight = direction > 0;
     }
@@ -58,7 +67,7 @@ public class Knight {
 
   public void jump() {
     // Une attaque doit terminer son retour avant qu'un nouveau saut puisse démarrer.
-    if (isAttacking() || isRolling() || !isOnGround()) {
+    if (dead || isParryBlocked() || isAttacking() || isRolling() || !isOnGround()) {
         return;
       }
     velocityY = GameConfig.JUMP_SPEED;
@@ -73,7 +82,7 @@ public class Knight {
   }
   public void roll() {
     // Une roulade ne peut pas annuler une attaque en cours.
-    if (isAttacking() || isRolling() || !isOnGround()) {
+    if (dead || isParryBlocked() || isAttacking() || isRolling() || !isOnGround()) {
       return; // déjà en train de rouler
     }
     rollTimer = GameConfig.ROLL_DURATION;
@@ -86,7 +95,7 @@ public class Knight {
   /** @param down true pour s'accroupir, false pour se redresser */
   public void crouch(boolean down) {
     // La posture reste fixe pendant le coup ; S sera relu à sa fin.
-    if (isAttacking()) return;
+    if (dead || isAttacking() || isParryBlocked()) return;
     if(!isOnGround()){
       return; // ne peut pas s'accroupir en l'air
     }
@@ -100,8 +109,9 @@ public class Knight {
    */
   public void attack(AttackHeight height) {
     if (height == null) throw new IllegalArgumentException("hauteur d'attaque obligatoire");
-    if (isAttacking() || isRolling() || !isOnGround() || isRising()) return;
+    if (dead || isParryBlocked() || isAttacking() || isRolling() || !isOnGround() || isRising()) return;
     attackHeight = height;
+    attackSequence++;
     attackElapsed = 0f;
     velocityX = 0f;
     crouching = height == AttackHeight.LOW;
@@ -127,6 +137,17 @@ public class Knight {
    * Hors attaque, la physique et les mouvements existants sont conservés.
    */
   public void update(float delta) {
+    if (dead) {
+      deathElapsed += delta;
+      return; // Le cadavre ne conserve ni déplacement ni lame dangereuse.
+    }
+    // Pas d'intention mémorisée pendant le blocage. La gravité continue ensuite normalement.
+    if (isParryBlocked()) {
+      parryRemaining = Math.max(0f, parryRemaining - delta);
+      // Les soustractions de float peuvent laisser quelques nanosecondes après 0,3 s.
+      // Cette tolérance évite de bloquer une image supplémentaire pour ce résidu numérique.
+      if (parryRemaining < 0.000001f) parryRemaining = 0f;
+    }
     if (isAttacking()) {
       attackElapsed = Math.min(attackElapsed + delta, attackHeight.getDuration());
       if (attackElapsed >= attackHeight.getDuration()) {
@@ -158,6 +179,93 @@ public class Knight {
 
   /** @return zone de lame uniquement pendant une phase active, ou null si elle n'est pas dangereuse. */
   public Box getAttackHitbox() { return KnightBoxes.attackHitbox(this); }
+
+  /** @return numéro du dernier coup accepté ; zéro avant la première attaque. */
+  public long getAttackSequence() { return attackSequence; }
+
+  /** @return true tant que les commandes doivent être ignorées après une parade. */
+  public boolean isParryBlocked() { return parryRemaining > 0f; }
+
+  /**
+   * Applique une décision déjà prise par CombatResolver, sans résoudre de collision ici.
+   * Le coup est annulé : sa lame ne peut pas réapparaître après le blocage.
+   * @param displacement recul signé (négatif vers la gauche), en pixels
+   * @param duration durée de blocage en secondes
+   * @param minX première abscisse autorisée pour le centre du corps
+   * @param maxX dernière abscisse autorisée pour le centre du corps
+   */
+  public void applyParry(float displacement, float duration, float minX, float maxX) {
+    if (dead) return;
+    x = Math.max(minX, Math.min(maxX, x + displacement));
+    attackHeight = null;
+    attackElapsed = 0f;
+    velocityX = 0f;
+    rollTimer = 0f;
+    crouching = false;
+    parryRemaining = duration;
+  }
+
+  /** @return true entre le coup fatal et la réapparition effective. */
+  public boolean isDead() { return dead; }
+
+  /** @return temps de simulation depuis le décès, figé pendant la pause. */
+  public float getDeathElapsed() { return deathElapsed; }
+
+  /** @return génération de vie utilisée par le renderer, sans réinitialiser les statistiques du match. */
+  public long getLifeSequence() { return lifeSequence; }
+
+  /** @return niveau du sol déjà utilisé par la physique de cette instance. */
+  public float getGroundY() { return groundY; }
+
+  /**
+   * Déclenche une seule mort et efface les intentions physiques en cours.
+   * @return false si le chevalier était déjà mort, true pour un nouveau décès
+   */
+  public boolean die() {
+    if (dead) return false;
+    resetActions();
+    dead = true;
+    deathElapsed = 0f;
+    return true;
+  }
+
+  /**
+   * Replace le personnage au sol, prêt à recevoir de nouvelles commandes.
+   * Les numéros de coups restent croissants pour ne pas réactiver un coup mémorisé par l'arbitre.
+   * @param spawnX centre horizontal validé par les règles de placement
+   * @param floorY surface praticable, dans les coordonnées du modèle
+   * @param right orientation vers l'adversaire vivant
+   */
+  public void respawn(float spawnX, float floorY, boolean right) {
+    resetActions();
+    x = spawnX;
+    y = groundY = floorY;
+    facingRight = right;
+    dead = false;
+    deathElapsed = 0f;
+    lifeSequence++;
+  }
+
+  /** Efface les actions temporaires ; les compteurs persistants appartiennent à Match. */
+  private void resetActions() {
+    velocityX = velocityY = 0f;
+    rollTimer = parryRemaining = attackElapsed = 0f;
+    attackHeight = null;
+    crouching = false;
+  }
+
+  /**
+   * Maintient le corps entier dans un intervalle autorisé, indépendamment du sprite 120x80.
+   * @param left bord gauche autorisé pour la hurtbox
+   * @param right bord droit autorisé pour la hurtbox
+   */
+  public void constrainTo(float left, float right) {
+    if (dead) return;
+    Box body = getHurtbox();
+    float minimum = left + x - body.x();
+    float maximum = right - (body.x() + body.width() - x);
+    x = Math.max(minimum, Math.min(maximum, x));
+  }
 
   public boolean isCrouching() {
     return crouching;
