@@ -53,6 +53,23 @@ public class Match {
     }
 
     /**
+     * Un joueur meurt (chute dans un trou, plus tard un coup d'épée) : l'adversaire prend la priorité.
+     * Pas de délai : le mort réapparaît dans la même image (voir {@link Referee}).
+     *
+     * @return false si le match est déjà terminé
+     */
+    public boolean kill(PlayerId victim) {
+        if (victim == null) {
+            throw new IllegalArgumentException("victim ne peut pas être null");
+        }
+        if (isOver()) {
+            return false;
+        }
+        givePriority(victim.opponent());
+        return true;
+    }
+
+    /**
      * La caméra suit le joueur prioritaire : on passe sur l'écran où il se trouve.
      *
      * @return true si le prioritaire vient d'entrer dans un écran plus proche de son trône.

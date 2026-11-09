@@ -18,6 +18,10 @@ public final class GameConfig {
 
     /** Distance entre le bord d'écran et le point de réapparition, en pixels de map. */
     public static final float RESPAWN_EDGE_MARGIN = 48f;
+    /** Durée de protection après une réapparition : ni attaque ni coup reçu, en secondes. */
+    public static final float RESPAWN_PROTECTION = 1f;
+    /** Durée d'une phase visible ou cachée du clignotement de protection, en secondes. */
+    public static final float RESPAWN_BLINK_PERIOD = 0.1f;
     /** Durée avant la réapparition d'un chevalier tué, en secondes. */
     public static final float RESPAWN_DELAY = 3f;
     /** Durée d'affichage du texte « FIGHT » au début du match, en secondes. */
@@ -27,6 +31,11 @@ public final class GameConfig {
     public static final float JUMP_SPEED = 360f;
     /** Gravité de la physique, en pixels de map par seconde carrée. */
     public static final float GRAVITY = 900f;
+    /**
+     * Durée maximale d'une image envoyée au modèle, en secondes. Au-delà (fenêtre déplacée, ralentissement),
+     * un chevalier pourrait se déplacer de plus que l'épaisseur d'un solide (16 px) et le traverser.
+     */
+    public static final float MAX_FRAME_DELTA = 1f / 30f;
 
     private GameConfig() {
     }

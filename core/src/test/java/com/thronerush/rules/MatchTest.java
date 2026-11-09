@@ -88,6 +88,24 @@ class MatchTest {
     }
 
     @Test
+    void killGivesPriorityToOpponentWithoutCountdown() {
+        Match match = new Match(PlayerId.P1);
+        assertTrue(match.kill(PlayerId.P1));
+        assertEquals(PlayerId.P2, match.getPriority());
+        assertNull(match.getRespawningPlayer());
+        assertTrue(match.kill(PlayerId.P2));
+        assertEquals(PlayerId.P1, match.getPriority());
+    }
+
+    @Test
+    void noKillOnceMatchIsOver() {
+        Match match = new Match(PlayerId.P1);
+        match.reachGoal(PlayerId.P1);
+        assertFalse(match.kill(PlayerId.P2));
+        assertThrows(IllegalArgumentException.class, () -> match.kill(null));
+    }
+
+    @Test
     void rejectsNullPriority() {
         assertThrows(IllegalArgumentException.class, () -> new Match(null));
     }

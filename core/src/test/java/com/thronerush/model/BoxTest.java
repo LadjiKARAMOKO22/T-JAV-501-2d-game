@@ -20,6 +20,15 @@ class BoxTest {
         assertFalse(new Box(0f, 0f, 2f, 0f).overlaps(box));
     }
 
+    /** Recouvrement sur X seul, bords droit et haut. */
+    @Test void horizontalOverlapAndEdges() {
+        Box box = new Box(0f, 0f, 20f, 36f);
+        assertTrue(box.overlapsHorizontally(new Box(10f, 500f, 20f, 1f)));
+        assertFalse(box.overlapsHorizontally(new Box(20f, 0f, 5f, 5f)));
+        assertEquals(20f, box.right());
+        assertEquals(36f, box.top());
+    }
+
     /** Une transformation ne modifie pas les données locales et rejette les boîtes incohérentes. */
     @Test void immutableTransformAndInvalidDimensions() {
         Box local = new Box(4f, 5f, 6f, 7f);

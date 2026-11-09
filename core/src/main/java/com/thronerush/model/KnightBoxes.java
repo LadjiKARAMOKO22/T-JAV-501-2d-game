@@ -26,6 +26,26 @@ public final class KnightBoxes {
     private KnightBoxes() { }
 
     /**
+     * Corps physique contre le décor : toujours la taille debout, quelle que soit la posture.
+     * Séparé de la hurtbox pour qu'un chevalier qui se relève ne puisse pas entrer dans un plafond.
+     * @param x axe horizontal du chevalier
+     * @param y pieds du chevalier
+     */
+    public static Box body(float x, float y) {
+        return STANDING.at(x, y, true);
+    }
+
+    /** @return demi-largeur du corps physique, distance entre l'axe du chevalier et un mur qu'il touche */
+    public static float bodyHalfWidth() {
+        return STANDING.width() / 2f;
+    }
+
+    /** @return hauteur du corps physique, distance entre les pieds et un plafond qu'il touche */
+    public static float bodyHeight() {
+        return STANDING.height();
+    }
+
+    /**
      * @param knight personnage dont la position et la posture sont l'unique source de vérité
      * @return corps bas en roulade/accroupissement, corps debout sinon, y compris pendant un saut
      */

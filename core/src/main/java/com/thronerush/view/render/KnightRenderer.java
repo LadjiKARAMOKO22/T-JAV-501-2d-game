@@ -112,6 +112,7 @@ public class KnightRenderer implements Disposable {
         if (knight.isAttacking()) stateTime = knight.getAttackElapsed();
         else stateTime += delta;
         TextureRegion frame = animation.getKeyFrame(stateTime);
+        if (isBlinkedOut(knight)) return;   // l'animation avance quand même pendant le clignotement
 
         if (knight.isFacingRight()) {
             batch.draw(frame, knight.getX() - FRAME_WIDTH / 2f, knight.getY(), FRAME_WIDTH, FRAME_HEIGHT);
@@ -119,6 +120,17 @@ public class KnightRenderer implements Disposable {
             // Largeur négative : l'image est dessinée en miroir, vers la gauche depuis x.
             batch.draw(frame, knight.getX() + FRAME_WIDTH / 2f, knight.getY(), -FRAME_WIDTH, FRAME_HEIGHT);
         }
+    }
+
+    /**
+     * Clignotement de protection : alterne une phase visible et une phase cachée de
+     * {@link GameConfig#RESPAWN_BLINK_PERIOD} secondes, en commençant visible.
+     * Calculé depuis le minuteur du modèle, donc figé pendant la pause.
+     */
+    private static boolean isBlinkedOut(Knight knight) {
+        if (!knight.isProtected()) return false;
+        float elapsed = GameConfig.RESPAWN_PROTECTION - knight.getProtectionRemaining();
+        return (int) (elapsed / GameConfig.RESPAWN_BLINK_PERIOD) % 2 == 1;
     }
 
     /**
