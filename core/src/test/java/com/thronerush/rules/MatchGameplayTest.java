@@ -1,7 +1,10 @@
 package com.thronerush.rules;
 
 import java.util.List;
-import com.thronerush.model.*;
+import com.thronerush.model.AttackHeight;
+import com.thronerush.model.Box;
+import com.thronerush.model.Knight;
+import com.thronerush.model.PlayerId;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -169,5 +172,29 @@ class MatchGameplayTest {
         assertFalse(gameplay.handleCombat(hit(PlayerId.P1)));
         assertFalse(gameplay.handleCombat(hit(PlayerId.P2)));
         assertEquals(0, match.getConsecutiveDeaths(PlayerId.P2));
+    }
+
+    /**
+     * Écran +3 de castle.tmx : le bord droit est en haut de l'escalier du trône (marches à 64, 80, 96).
+     * Le réapparu doit être posé sur la marche du haut, au bord de l'écran, et pas au pied de l'escalier.
+     */
+    @Test void respawnClimbsOnTheStairsAtTheScreenEdge() {
+        List<Box> lastScreen = List.of(
+                new Box(3568f, 0f, 912f, 48f),     // sol
+                new Box(4160f, 48f, 320f, 16f),    // marche à 64
+                new Box(4224f, 64f, 256f, 16f),    // marche à 80
+                new Box(4288f, 80f, 192f, 16f));   // marche à 96
+        Match match = new Match();
+        Knight a = new Knight(4000f, 48f, 48f);
+        Knight b = new Knight(4030f, 48f, 48f, false);
+        a.attack(AttackHeight.MID);
+        MatchGameplay gameplay = new MatchGameplay(match, a, b, lastScreen, List.of(), WIDTH);
+        assertTrue(gameplay.handleCombat(hit(PlayerId.P1)));
+        gameplay.update(1f);
+        assertEquals(3, match.getCurrentScreen());
+        assertFalse(b.isDead());
+        assertEquals(4438f, b.getX());   // corps à 32 px du bord droit (4480)
+        assertEquals(96f, b.getY());     // sur la marche du haut
+        assertTrue(b.isProtected());
     }
 }
