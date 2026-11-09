@@ -4,10 +4,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.thronerush.config.Arena;
 import com.thronerush.model.Box;
-import com.thronerush.model.Terrain;
-import com.thronerush.view.loader.TerrainLoader;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -61,8 +58,8 @@ public class GameScreen implements Screen {
     private KnightRenderer knight2Renderer;
 
     private final ThroneRushGame game;
-    /** Map choisie dans l'écran de choix de map. */
-    private final Arena arena;
+    /** Map choisie dans l'écran de choix de map (fichier .tmx et ambiance). */
+    private final com.thronerush.config.Arena choice;
     /** Teinte, dégradé et particules propres à la map choisie. */
     private ArenaAmbience ambience;
     /** HUD, pause et victoire (voir MatchOverlay). */
@@ -74,22 +71,22 @@ public class GameScreen implements Screen {
     private float arenaWidth;
     private MatchGameplay gameplay;
 
-    public GameScreen(ThroneRushGame game, Arena arena) {
-        if (arena == null) {
+    public GameScreen(ThroneRushGame game, com.thronerush.config.Arena choice) {
+        if (choice == null) {
             throw new IllegalArgumentException("map obligatoire");
         }
         this.game = game;
-        this.arena = arena;
+        this.choice = choice;
     }
 
     @Override
     public void show() {
-        map = new TmxMapLoader().load(arena.getFile());
+        map = new TmxMapLoader().load(choice.getFile());
         arenaWidth = map.getProperties().get("width", Integer.class)
                 * map.getProperties().get("tilewidth", Integer.class);
         combatResolver = new CombatResolver();
         mapRenderer = new OrthogonalTiledMapRenderer(map);
-        ambience = new ArenaAmbience(arena, VIEW_WIDTH, VIEW_HEIGHT);
+        ambience = new ArenaAmbience(choice, VIEW_WIDTH, VIEW_HEIGHT);
         mapRenderer.getBatch().setColor(ambience.tint());
         arena = ArenaLoader.load(map);
         camera = new OrthographicCamera();
@@ -108,8 +105,6 @@ public class GameScreen implements Screen {
         MapProperties props2 = spawn2.getProperties();
         knight2 = new Knight(props2.get("x", Float.class), props2.get("y", Float.class), false, arena);
         knight2Renderer = new KnightRenderer("colour2");
-        knight1.setTerrain(terrain);
-        knight2.setTerrain(terrain);
         // Les flèches et Espace/P/L sont propres à J2 ; J1 conserve toutes ses touches actuelles.
         knight2Controller = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
                 Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);

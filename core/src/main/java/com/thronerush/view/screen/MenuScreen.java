@@ -58,11 +58,6 @@ public abstract class MenuScreen extends ScreenAdapter {
     protected void drawContent(SpriteBatch batch, float time) {
     }
 
-    /** @return la liste d'entrées affichée, par exemple pour connaître l'entrée sélectionnée */
-    protected MenuList getMenu() {
-        return menu;
-    }
-
     /** Hauteur du haut du titre ; les sous-classes peuvent la descendre ou la monter. */
     protected float titleTop() {
         return HEIGHT - 40f;

@@ -39,14 +39,6 @@ public final class GameConfig {
      * un chevalier pourrait se déplacer de plus que l'épaisseur d'un solide (16 px) et le traverser.
      */
     public static final float MAX_FRAME_DELTA = 1f / 30f;
-    /** Vitesse de chute maximale : évite de traverser un sol de 16 px en une image. */
-    public static final float MAX_FALL_SPEED = 600f;
-
-    /** Corps du chevalier face au décor (même taille que sa hurtbox debout), en pixels de map. */
-    public static final float BODY_WIDTH = 20f;
-    public static final float BODY_HEIGHT = 36f;
-    /** Hauteur de marche franchie sans sauter (une tuile), pour les escaliers. */
-    public static final float STEP_HEIGHT = 16f;
 
     private GameConfig() {
     }
