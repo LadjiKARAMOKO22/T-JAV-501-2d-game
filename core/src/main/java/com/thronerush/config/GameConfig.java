@@ -16,7 +16,7 @@ public final class GameConfig {
     /** Nombre total d'écrans de l'arène. */
     public static final int SCREEN_COUNT = 2 * SCREENS_PER_SIDE + 1;
 
-    /** Durée avant la réapparition d'un chevalier tué, en secondes. */
+    /** Délai maximal avant la réapparition d'un chevalier tué, en secondes. */
     public static final float RESPAWN_DELAY = 3f;
     /** Premier décès, augmentation par décès consécutif et plafond (RESPAWN_DELAY). */
     public static final float RESPAWN_INITIAL_DELAY = 1f;
