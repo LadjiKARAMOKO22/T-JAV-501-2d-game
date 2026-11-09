@@ -42,6 +42,23 @@ class MatchTest {
     }
 
     @Test
+    void followPriorityReportsOnlyForwardScreenChanges() {
+        Match match = new Match(PlayerId.P1);
+        assertFalse(match.followPriority(2500f));   // reste sur l'écran 0
+        assertTrue(match.followPriority(2600f));    // J1 avance vers la droite : écran +1
+        assertFalse(match.followPriority(2500f));   // recul sur l'écran 0
+        assertTrue(match.followPriority(2600f));    // il repasse : nouvelle réapparition
+    }
+
+    @Test
+    void followPriorityForwardIsLeftForP2() {
+        Match match = new Match(PlayerId.P2);
+        assertFalse(match.followPriority(2600f));   // vers la droite : recul pour J2
+        assertTrue(match.followPriority(2500f));
+        assertTrue(match.followPriority(1900f));    // écran -1
+    }
+
+    @Test
     void onlyPriorityPlayerCanWin() {
         Match match = new Match(PlayerId.P1);
         assertFalse(match.reachGoal(PlayerId.P2));
@@ -66,12 +83,42 @@ class MatchTest {
         assertEquals(PlayerId.P2, match.getRespawningPlayer());
         assertEquals(2f, match.getRespawnRemaining(), 0.001f);
         match.update(2.5f);
-        assertNull(match.getRespawningPlayer());
+        // L'identité reste disponible jusqu'au placement effectif, qui peut devoir être reporté.
+        assertEquals(PlayerId.P2, match.getRespawningPlayer());
+        assertTrue(match.isRespawnReady());
         assertEquals(0f, match.getRespawnRemaining(), 0.001f);
+        match.completeRespawn(PlayerId.P2);
+        assertNull(match.getRespawningPlayer());
     }
 
     @Test
-    void rejectsNullPriority() {
-        assertThrows(IllegalArgumentException.class, () -> new Match(null));
+    void startsWithoutPriorityAndCannotWinBeforeFirstKill() {
+        Match match = new Match();
+        assertNull(match.getPriority());
+        assertNull(new Match(null).getPriority());
+        assertFalse(match.reachGoal(PlayerId.P1));
+        assertFalse(match.reachGoal(PlayerId.P2));
+        assertFalse(match.reachGoal(null));
+        match.followPriority(4000f);
+        assertEquals(0, match.getCurrentScreen());
+        assertThrows(IllegalArgumentException.class, () -> match.givePriority(null));
+    }
+
+    @Test
+    void killGivesPriorityToOpponentWithoutCountdown() {
+        Match match = new Match(PlayerId.P1);
+        assertTrue(match.kill(PlayerId.P1));
+        assertEquals(PlayerId.P2, match.getPriority());
+        assertNull(match.getRespawningPlayer());
+        assertTrue(match.kill(PlayerId.P2));
+        assertEquals(PlayerId.P1, match.getPriority());
+    }
+
+    @Test
+    void noKillOnceMatchIsOver() {
+        Match match = new Match(PlayerId.P1);
+        match.reachGoal(PlayerId.P1);
+        assertFalse(match.kill(PlayerId.P2));
+        assertThrows(IllegalArgumentException.class, () -> match.kill(null));
     }
 }
