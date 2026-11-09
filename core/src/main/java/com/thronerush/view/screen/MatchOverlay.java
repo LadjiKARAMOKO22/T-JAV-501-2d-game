@@ -17,6 +17,8 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.thronerush.model.Knight;
 import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
+import com.thronerush.rules.Referee;
+import com.thronerush.rules.RespawnPolicy;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.ui.Hud;
 import com.thronerush.view.ui.MenuList;
@@ -44,6 +46,8 @@ public class MatchOverlay {
     private final Match match;
     /** Zones « victoire » de la map, indexées par le joueur qui gagne en y entrant. */
     private final Map<PlayerId, Rectangle> goals = new EnumMap<>(PlayerId.class);
+    /** Chutes, caméra et réapparitions (voir {@link Referee}). */
+    private final Referee referee;
     private final FitViewport hudViewport;
     private final Hud hud;
     private final MenuList pauseMenu;
@@ -58,6 +62,9 @@ public class MatchOverlay {
         // Le premier kill attribuera la priorité ; la caméra commence donc au duel central.
         this.match = new Match();
         loadGoals(map);
+        // Les pieds réapparaissent à la hauteur du point de spawn de J1, posé sur le sol.
+        MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
+        this.referee = new Referee(match, new RespawnPolicy(spawn.getProperties().get("y", Float.class)));
         hudViewport = new FitViewport(ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT, new OrthographicCamera());
         hud = new Hud(game.getFonts(), ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT);
         pauseMenu = new MenuList(game.getFonts().medium(), ThroneRushGame.UI_WIDTH / 2f, 200f, 32f)
@@ -110,14 +117,13 @@ public class MatchOverlay {
             return;
         }
         // MatchGameplay avance déjà les minuteurs à chaque sous-pas : ne pas les compter deux fois.
+        // Chutes, caméra et replacement au changement d'écran : règles en Java pur, testées sans fenêtre.
+        referee.update(knight1, knight2);
         PlayerId priority = match.getPriority();
         if (priority == null) return;
         Knight priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
-        if (priorityKnight != null && !priorityKnight.isDead()) {
-            match.followPriority(priorityKnight.getX());
-            if (hasReachedGoal(priority, priorityKnight)) {
-                match.reachGoal(priority);
-            }
+        if (priorityKnight != null && hasReachedGoal(priority, priorityKnight)) {
+            match.reachGoal(priority);
         }
     }
 

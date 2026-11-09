@@ -25,6 +25,21 @@ public record Box(float x, float y, float width, float height) {
                 && y < other.y + other.height && y + height > other.y;
     }
 
+    /** @return true si les deux rectangles se recouvrent sur l'axe X, quelle que soit leur hauteur */
+    public boolean overlapsHorizontally(Box other) {
+        return x < other.x + other.width && x + width > other.x;
+    }
+
+    /** @return bord droit */
+    public float right() {
+        return x + width;
+    }
+
+    /** @return bord haut */
+    public float top() {
+        return y + height;
+    }
+
     /**
      * Place un rectangle local au point d'ancrage du personnage.
      * À gauche, [x, x+largeur] devient [-x-largeur, -x] : soustraire la largeur

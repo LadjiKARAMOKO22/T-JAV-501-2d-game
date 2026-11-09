@@ -16,18 +16,17 @@ import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.thronerush.input.Controller;
+import com.thronerush.config.GameConfig;
 import com.thronerush.input.command.Command;
+import com.thronerush.model.Arena;
 import com.thronerush.model.Knight;
 import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
-import com.badlogic.gdx.maps.objects.RectangleMapObject;
-import com.badlogic.gdx.math.Rectangle;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
+import com.thronerush.view.loader.ArenaLoader;
 import com.thronerush.view.render.KnightRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
@@ -43,6 +42,8 @@ public class GameScreen implements Screen {
     private static final int[] FRONT_LAYERS = {2};
 
     private TiledMap map;
+    /** Décor physique lu dans le calque « collisions », partagé par les deux chevaliers. */
+    private Arena arena;
     private OrthogonalTiledMapRenderer mapRenderer;
     private OrthographicCamera camera;
     private FitViewport viewport;
@@ -76,6 +77,7 @@ public class GameScreen implements Screen {
                 * map.getProperties().get("tilewidth", Integer.class);
         combatResolver = new CombatResolver();
         mapRenderer = new OrthogonalTiledMapRenderer(map);
+        arena = ArenaLoader.load(map);
         camera = new OrthographicCamera();
         viewport = new FitViewport(VIEW_WIDTH, VIEW_HEIGHT, camera);
         camera.position.set(START_X, VIEW_HEIGHT / 2f, 0f);
@@ -84,20 +86,20 @@ public class GameScreen implements Screen {
         knight1Renderer = new KnightRenderer("colour1");
         MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
         MapProperties props = spawn.getProperties();
-        knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class), 48);
+        knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class), true, arena);
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
         knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W);
         // Le second point Tiled fournit la position : aucune abscisse de départ n'est dupliquée ici.
         MapObject spawn2 = map.getLayers().get("zones").getObjects().get("spawn_p2");
         MapProperties props2 = spawn2.getProperties();
-        knight2 = new Knight(props2.get("x", Float.class), props2.get("y", Float.class), 48, false);
+        knight2 = new Knight(props2.get("x", Float.class), props2.get("y", Float.class), false, arena);
         knight2Renderer = new KnightRenderer("colour2");
         // Les flèches et Espace/P/L sont propres à J2 ; J1 conserve toutes ses touches actuelles.
         knight2Controller = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
                 Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);
         overlay = new MatchOverlay(game, map);
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
-                readTerrainBoxes("collisions", "solide"), readTerrainBoxes("zones", "mort"), arenaWidth);
+                arena.getSolids(), arena.getDeathZones(), arenaWidth);
     }
 
     @Override
@@ -113,7 +115,9 @@ public class GameScreen implements Screen {
         if (!overlay.isPaused()) {
             readInput();
             // Les deux simulations utilisent le même delta, sous la même condition de pause.
-            advanceCombat(delta, knight1, knight2, combatResolver, arenaWidth, gameplay,
+            // Plafonné pour qu'une image trop longue ne fasse pas traverser un solide.
+            float step = Math.min(delta, GameConfig.MAX_FRAME_DELTA);
+            advanceCombat(step, knight1, knight2, combatResolver, arenaWidth, gameplay,
                     result -> Gdx.app.log("Combat", result.toString()));
             overlay.update(delta, knight1, knight2);
             // Le kill et la transition d'écran peuvent changer la caméra pendant cette mise à jour.
@@ -206,23 +210,6 @@ public class GameScreen implements Screen {
     }
 
     /**
-     * Convertit les rectangles déjà chargés par TmxMapLoader ; celui-ci a déjà inversé l'axe Y.
-     * @param layer nom du calque d'objets Tiled
-     * @param name nom des objets utiles, sans modifier leur représentation dans la carte
-     * @return géométrie Java pure à transmettre aux règles de réapparition
-     */
-    private List<Box> readTerrainBoxes(String layer, String name) {
-        List<Box> boxes = new ArrayList<>();
-        for (MapObject object : map.getLayers().get(layer).getObjects()) {
-            if (name.equals(object.getName()) && object instanceof RectangleMapObject rectangle) {
-                Rectangle bounds = rectangle.getRectangle();
-                boxes.add(new Box(bounds.x, bounds.y, bounds.width, bounds.height));
-            }
-        }
-        return boxes;
-    }
-
-    /**
      * Dessine les zones avec exactement la projection monde utilisée par les sprites.
      * Les SpriteBatch de la carte et du chevalier sont déjà fermés : aucun begin/end imbriqué.
      * Le ShapeRenderer appartient au jeu : cet écran ne doit ni en créer un autre ni le libérer.
@@ -231,6 +218,13 @@ public class GameScreen implements Screen {
         ShapeRenderer shapes = game.getShapes();
         shapes.setProjectionMatrix(camera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
+        // Décor physique : vert pour les solides, jaune pour les plateformes, magenta pour les zones mortelles.
+        shapes.setColor(Color.GREEN);
+        for (Box solid : arena.getSolids()) drawBoxOutline(shapes, solid);
+        shapes.setColor(Color.YELLOW);
+        for (Box platform : arena.getPlatforms()) drawBoxOutline(shapes, platform);
+        shapes.setColor(Color.MAGENTA);
+        for (Box zone : arena.getDeathZones()) drawBoxOutline(shapes, zone);
         // Même méthode et même caméra pour les zones des deux personnages.
         drawKnightBoxes(shapes, knight1);
         drawKnightBoxes(shapes, knight2);
@@ -317,6 +311,7 @@ public class GameScreen implements Screen {
         if (map != null) map.dispose();
         mapRenderer = null;
         map = null;
+        arena = null;
         knight1 = null;
         knight1Renderer = null;
         knight1Controller = null;

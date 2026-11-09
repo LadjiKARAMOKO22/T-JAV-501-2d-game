@@ -50,7 +50,8 @@ public final class MatchGameplay {
                 || result.defender() != result.attacker().opponent()) return false;
         Knight attacker = knight(result.attacker());
         Knight victim = knight(result.defender());
-        if (attacker.isDead() || victim.isDead()
+        // Pendant sa seconde de protection après une chute, le réapparu ne peut pas être touché.
+        if (attacker.isDead() || victim.isDead() || victim.isProtected()
                 || lastKillAttack[result.attacker().ordinal()] == attacker.getAttackSequence()) return false;
         if (!match.registerKill(result.attacker(), result.defender())) return false;
         victim.die();
@@ -71,9 +72,10 @@ public final class MatchGameplay {
         PlayerId player = match.getRespawningPlayer();
         Knight returning = knight(player);
         Knight leader = knight(match.getPriority());
-        Float position = findSpawn(returning, leader, match.getPriority().getGoalDirection());
-        if (position != null) {
-            returning.respawn(position, returning.getGroundY(), position < leader.getX());
+        Spawn spawn = findSpawn(returning, leader, match.getPriority().getGoalDirection());
+        if (spawn != null) {
+            returning.respawn(spawn.x(), spawn.y(), spawn.x() < leader.getX());
+            returning.protect(); // une seconde sans attaquer ni être touché, avec clignotement
             match.completeRespawn(player);
         }
         // Si aucun support sûr n'existe, conserver le mort et l'attente à zéro.
@@ -120,35 +122,40 @@ public final class MatchGameplay {
     }
 
     /**
-     * Cherche d'abord devant le vivant, au plus près de la distance de 200 pixels.
-     * Si le bord ou les obstacles l'empêchent, cherche la position sûre la plus proche derrière.
+     * Vise le bord de l'écran situé du côté où avance le prioritaire, comme le replacement au
+     * changement d'écran ({@link RespawnPolicy#respawnX}) : le prioritaire doit à nouveau le battre.
+     * Si un trou ou un obstacle occupe ce bord, prend la position sûre la plus proche devant le vivant,
+     * sinon la plus proche derrière.
      * La marge de 32 pixels concerne le corps entier, pas seulement son centre.
-     * @param returning personnage mort dont on réutilise la géométrie debout et le niveau du sol
+     * @param returning personnage mort dont on réutilise la géométrie debout
      * @param leader adversaire vivant
      * @param direction sens d'objectif du prioritaire (+1 ou -1)
-     * @return abscisse sûre, ou null si aucune place n'est praticable dans cet écran
+     * @return position sûre (x et hauteur des pieds), ou null si aucune place n'est praticable dans cet écran
      */
-    private Float findSpawn(Knight returning, Knight leader, int direction) {
+    private Spawn findSpawn(Knight returning, Knight leader, int direction) {
         Box old = returning.getHurtbox();
         float offset = old.x() - returning.getX();
         float minimum = screenLeft() + GameConfig.RESPAWN_EDGE_MARGIN - offset;
         float maximum = screenLeft() + GameConfig.SCREEN_WIDTH - GameConfig.RESPAWN_EDGE_MARGIN
                 - offset - old.width();
-        float desired = Math.max(minimum, Math.min(maximum,
-                leader.getX() + direction * GameConfig.RESPAWN_DISTANCE));
+        // Bord de l'écran côté trône du prioritaire, corps à RESPAWN_EDGE_MARGIN du bord.
+        float desired = direction > 0 ? maximum : minimum;
         // Tester le point exact évite d'arrondir systématiquement les positions fractionnaires.
-        Box ideal = new Box(desired + offset, returning.getGroundY(), old.width(), old.height());
-        if ((desired - leader.getX()) * direction > 0f && isSafe(ideal, leader)) return desired;
+        if ((desired - leader.getX()) * direction > 0f) {
+            Float floor = floorAt(desired + offset, old, leader);
+            if (floor != null) return new Spawn(desired, floor);
+        }
         for (boolean requireAhead : new boolean[]{true, false}) {
-            Float best = null;
+            Spawn best = null;
             float distance = Float.POSITIVE_INFINITY;
             // Un balayage déterministe d'au plus 640 points suffit ; il n'a lieu qu'à l'expiration.
             for (float x = minimum; x <= maximum; x += 1f) {
                 if (requireAhead && (x - leader.getX()) * direction <= 0f) continue;
-                Box body = new Box(x + offset, returning.getGroundY(), old.width(), old.height());
                 float candidateDistance = Math.abs(x - desired);
-                if (candidateDistance < distance && isSafe(body, leader)) {
-                    best = x;
+                if (candidateDistance >= distance) continue;
+                Float floor = floorAt(x + offset, old, leader);
+                if (floor != null) {
+                    best = new Spawn(x, floor);
                     distance = candidateDistance;
                 }
             }
@@ -158,9 +165,33 @@ public final class MatchGameplay {
     }
 
     /**
+     * Cherche à cette abscisse la surface la plus basse où le corps tient : sol, marche d'escalier…
+     * On essaie le dessus de chaque solide situé sous le corps, du plus bas au plus haut. Au pied
+     * d'un escalier, le corps posé sur le sol chevaucherait les marches : on monte jusqu'à la
+     * première surface libre. Sous un bloc suspendu, le sol libre est trouvé avant le dessus du bloc.
+     * @param left bord gauche du corps proposé
+     * @param shape corps debout du réapparu (largeur et hauteur)
+     * @param leader adversaire vivant à ne pas superposer
+     * @return hauteur des pieds, ou null si aucune surface sûre n'existe à cette abscisse
+     */
+    private Float floorAt(float left, Box shape, Knight leader) {
+        Box column = new Box(left, 0f, shape.width(), 1f);
+        List<Float> tops = solids.stream()
+                .filter(solid -> solid.overlapsHorizontally(column))
+                .map(solid -> solid.y() + solid.height())
+                .distinct().sorted().toList();
+        for (float top : tops) {
+            if (isSafe(new Box(left, top, shape.width(), shape.height()), leader)) return top;
+        }
+        return null;
+    }
+
+    /** Point de réapparition : centre horizontal et hauteur des pieds. */
+    private record Spawn(float x, float y) { }
+
+    /**
      * Vérifie obstacles, zones mortelles, chevauchement avec l'adversaire et support continu.
-     * Le support doit être au niveau du sol réellement utilisé par Knight : on ne crée pas
-     * une physique de plateformes que les déplacements actuels ne sauraient ensuite respecter.
+     * Le support doit couvrir toute la largeur du corps à la hauteur de ses pieds (sol ou marche).
      * @param body corps debout proposé à la réapparition
      * @param leader adversaire vivant à ne pas superposer
      * @return true seulement si toute la largeur repose sur des surfaces Tiled compatibles

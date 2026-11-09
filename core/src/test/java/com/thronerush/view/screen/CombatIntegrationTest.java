@@ -34,7 +34,8 @@ class CombatIntegrationTest {
             GameScreen.advanceCombat(1.1f, first, second, resolver, 4480f, gameplay, events::add);
             assertFalse(victim.isDead()); assertNull(match.getRespawningPlayer());
             assertEquals(1, events.size()); assertEquals(1L, victim.getLifeSequence());
-            assertEquals(attacker.getX() + killer.getGoalDirection() * 200f, victim.getX());
+            // Bord de l'écran courant côté trône du tueur, comme au changement d'écran.
+            assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), killer), victim.getX());
         }
     }
 
