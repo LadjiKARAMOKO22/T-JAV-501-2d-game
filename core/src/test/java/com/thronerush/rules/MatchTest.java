@@ -66,12 +66,24 @@ class MatchTest {
         assertEquals(PlayerId.P2, match.getRespawningPlayer());
         assertEquals(2f, match.getRespawnRemaining(), 0.001f);
         match.update(2.5f);
-        assertNull(match.getRespawningPlayer());
+        // L'identité reste disponible jusqu'au placement effectif, qui peut devoir être reporté.
+        assertEquals(PlayerId.P2, match.getRespawningPlayer());
+        assertTrue(match.isRespawnReady());
         assertEquals(0f, match.getRespawnRemaining(), 0.001f);
+        match.completeRespawn(PlayerId.P2);
+        assertNull(match.getRespawningPlayer());
     }
 
     @Test
-    void rejectsNullPriority() {
-        assertThrows(IllegalArgumentException.class, () -> new Match(null));
+    void startsWithoutPriorityAndCannotWinBeforeFirstKill() {
+        Match match = new Match();
+        assertNull(match.getPriority());
+        assertNull(new Match(null).getPriority());
+        assertFalse(match.reachGoal(PlayerId.P1));
+        assertFalse(match.reachGoal(PlayerId.P2));
+        assertFalse(match.reachGoal(null));
+        match.followPriority(4000f);
+        assertEquals(0, match.getCurrentScreen());
+        assertThrows(IllegalArgumentException.class, () -> match.givePriority(null));
     }
 }
