@@ -35,6 +35,24 @@ public class Knight {
   }
 
   /**
+   * Replace le chevalier et efface tout mouvement ou action en cours (course, saut, roulade, coup).
+   * @param x axe horizontal du personnage
+   * @param y bas de la cellule du sprite, dans le repère du jeu
+   * @param facingRight orientation à la réapparition
+   */
+  public void respawn(float x, float y, boolean facingRight) {
+    this.x = x;
+    this.y = y;
+    this.facingRight = facingRight;
+    velocityX = 0f;
+    velocityY = 0f;
+    crouching = false;
+    rollTimer = 0f;
+    attackHeight = null;
+    attackElapsed = 0f;
+  }
+
+  /**
    * Fait courir le chevalier, ou l'arrête.
    *
    * @param direction -1 pour la gauche, 0 pour s'arrêter, +1 pour la droite

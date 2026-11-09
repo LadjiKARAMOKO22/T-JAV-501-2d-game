@@ -52,11 +52,19 @@ public class Match {
         }
     }
 
-    /** La caméra suit le joueur prioritaire : on passe sur l'écran où il se trouve. */
-    public void followPriority(float priorityKnightX) {
-        if (!isOver()) {
-            currentScreen = screenIndexAt(priorityKnightX);
+    /**
+     * La caméra suit le joueur prioritaire : on passe sur l'écran où il se trouve.
+     *
+     * @return true si le prioritaire vient d'entrer dans un écran plus proche de son trône.
+     *         Un recul vers un écran déjà traversé renvoie false.
+     */
+    public boolean followPriority(float priorityKnightX) {
+        if (isOver()) {
+            return false;
         }
+        int previous = currentScreen;
+        currentScreen = screenIndexAt(priorityKnightX);
+        return (currentScreen - previous) * priority.getGoalDirection() > 0;
     }
 
     /** Donne la priorité à un joueur (par exemple après avoir tué l'adversaire). */

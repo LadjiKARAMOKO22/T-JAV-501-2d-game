@@ -16,6 +16,8 @@ public final class GameConfig {
     /** Nombre total d'écrans de l'arène. */
     public static final int SCREEN_COUNT = 2 * SCREENS_PER_SIDE + 1;
 
+    /** Distance entre le bord d'écran et le point de réapparition, en pixels de map. */
+    public static final float RESPAWN_EDGE_MARGIN = 48f;
     /** Durée avant la réapparition d'un chevalier tué, en secondes. */
     public static final float RESPAWN_DELAY = 3f;
     /** Durée d'affichage du texte « FIGHT » au début du match, en secondes. */

@@ -1,0 +1,49 @@
+package com.thronerush.rules;
+
+import com.thronerush.config.GameConfig;
+import com.thronerush.model.Knight;
+import com.thronerush.model.PlayerId;
+
+/**
+ * Où et comment réapparaît le joueur sans priorité. Java pur, sans LibGDX.
+ *
+ * <p>Il réapparaît toujours au bord de l'écran courant situé du côté du trône du prioritaire,
+ * tourné vers lui. Le prioritaire doit donc le battre à nouveau pour passer, au lieu de
+ * simplement courir jusqu'au bout de l'arène.
+ */
+public class RespawnPolicy {
+    private final float groundY;
+
+    /** @param groundY hauteur des pieds à la réapparition (celle des points de spawn de la map) */
+    public RespawnPolicy(float groundY) {
+        this.groundY = groundY;
+    }
+
+    /**
+     * Abscisse de réapparition : bord de l'écran du côté où avance le prioritaire,
+     * en retrait de {@link GameConfig#RESPAWN_EDGE_MARGIN}.
+     */
+    public static float respawnX(int screenIndex, PlayerId priority) {
+        float halfWidth = GameConfig.SCREEN_WIDTH / 2f - GameConfig.RESPAWN_EDGE_MARGIN;
+        return Match.screenCenterX(screenIndex) + priority.getGoalDirection() * halfWidth;
+    }
+
+    /** Le réapparu regarde le prioritaire, donc à l'opposé du sens où celui-ci avance. */
+    public static boolean respawnFacingRight(PlayerId priority) {
+        return priority.getGoalDirection() < 0;
+    }
+
+    /**
+     * Replace l'adversaire du prioritaire devant lui, sur l'écran donné.
+     *
+     * @param opponent chevalier du joueur qui n'a pas la priorité
+     * @param priority joueur qui a la priorité
+     * @param screenIndex écran courant du match
+     */
+    public void respawnAhead(Knight opponent, PlayerId priority, int screenIndex) {
+        if (opponent == null || priority == null) {
+            throw new IllegalArgumentException("chevalier ou priorité null");
+        }
+        opponent.respawn(respawnX(screenIndex, priority), groundY, respawnFacingRight(priority));
+    }
+}

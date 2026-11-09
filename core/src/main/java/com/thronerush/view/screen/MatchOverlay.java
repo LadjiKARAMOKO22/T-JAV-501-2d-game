@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.thronerush.model.Knight;
 import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
+import com.thronerush.rules.RespawnPolicy;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.ui.Hud;
 import com.thronerush.view.ui.MenuList;
@@ -44,6 +45,8 @@ public class MatchOverlay {
     private final Match match;
     /** Zones « victoire » de la map, indexées par le joueur qui gagne en y entrant. */
     private final Map<PlayerId, Rectangle> goals = new EnumMap<>(PlayerId.class);
+    /** Replace l'adversaire devant le prioritaire quand celui-ci avance d'un écran. */
+    private final RespawnPolicy respawnPolicy;
     private final FitViewport hudViewport;
     private final Hud hud;
     private final MenuList pauseMenu;
@@ -58,6 +61,9 @@ public class MatchOverlay {
         // Priorité initiale J1 conservée ; la future priorité neutre fera l'objet d'une autre intervention.
         this.match = new Match(PlayerId.P1);
         loadGoals(map);
+        // Les pieds réapparaissent à la hauteur du point de spawn de J1, posé sur le sol.
+        MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
+        this.respawnPolicy = new RespawnPolicy(spawn.getProperties().get("y", Float.class));
         hudViewport = new FitViewport(ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT, new OrthographicCamera());
         hud = new Hud(game.getFonts(), ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT);
         pauseMenu = new MenuList(game.getFonts().medium(), ThroneRushGame.UI_WIDTH / 2f, 200f, 32f)
@@ -113,7 +119,11 @@ public class MatchOverlay {
         PlayerId priority = match.getPriority();
         Knight priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
         if (priorityKnight != null) {
-            match.followPriority(priorityKnight.getX());
+            Knight opponent = priority == PlayerId.P1 ? knight2 : knight1;
+            // Entrer dans un nouvel écran fait réapparaître l'adversaire au bord opposé, face au prioritaire.
+            if (match.followPriority(priorityKnight.getX()) && opponent != null) {
+                respawnPolicy.respawnAhead(opponent, priority, match.getCurrentScreen());
+            }
             if (hasReachedGoal(priority, priorityKnight)) {
                 match.reachGoal(priority);
             }
