@@ -188,6 +188,7 @@ public class Knight {
    * L'image qui termine un coup ne rejoue aucune action ignorée pendant celui-ci.
    * @param delta durée de l'image en secondes ; GameScreen la plafonne pour éviter de traverser un solide
    */
+  
   public void update(float delta) {
     if (dead) {
       deathElapsed += delta;

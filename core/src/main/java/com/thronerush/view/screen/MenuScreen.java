@@ -47,8 +47,20 @@ public abstract class MenuScreen extends ScreenAdapter {
         game.showMainMenu();
     }
 
+    /**
+     * Dessin libre posé sur le voile sombre, sous le texte (aperçu, cadres...).
+     * Appelé hors de tout begin()/end() ; le viewport des menus doit être actif à la sortie.
+     */
+    protected void drawUnderlay(float delta) {
+    }
+
     /** Contenu propre à l'écran, dessiné entre le titre et le menu. Entre begin() et end(). */
     protected void drawContent(SpriteBatch batch, float time) {
+    }
+
+    /** @return la liste d'entrées affichée, par exemple pour connaître l'entrée sélectionnée */
+    protected MenuList getMenu() {
+        return menu;
     }
 
     /** Hauteur du haut du titre ; les sous-classes peuvent la descendre ou la monter. */
@@ -89,6 +101,8 @@ public abstract class MenuScreen extends ScreenAdapter {
         shapes.setColor(Palette.OVERLAY);
         shapes.rect(0f, 0f, WIDTH, HEIGHT);
         shapes.end();
+
+        drawUnderlay(delta);
 
         batch.begin();
         UiText.drawCentered(batch, titleFont(), title, Palette.TITLE, CENTER_X, titleTop());

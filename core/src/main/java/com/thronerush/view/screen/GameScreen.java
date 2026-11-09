@@ -4,7 +4,10 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.thronerush.config.Arena;
 import com.thronerush.model.Box;
+import com.thronerush.model.Terrain;
+import com.thronerush.view.loader.TerrainLoader;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -27,6 +30,7 @@ import java.util.function.Consumer;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.loader.ArenaLoader;
+import com.thronerush.view.render.ArenaAmbience;
 import com.thronerush.view.render.KnightRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
@@ -57,6 +61,10 @@ public class GameScreen implements Screen {
     private KnightRenderer knight2Renderer;
 
     private final ThroneRushGame game;
+    /** Map choisie dans l'écran de choix de map. */
+    private final Arena arena;
+    /** Teinte, dégradé et particules propres à la map choisie. */
+    private ArenaAmbience ambience;
     /** HUD, pause et victoire (voir MatchOverlay). */
     private MatchOverlay overlay;
     /** Diagnostic visuel uniquement : désactivé au départ et sans influence sur la simulation. */
@@ -66,17 +74,23 @@ public class GameScreen implements Screen {
     private float arenaWidth;
     private MatchGameplay gameplay;
 
-    public GameScreen(ThroneRushGame game) {
+    public GameScreen(ThroneRushGame game, Arena arena) {
+        if (arena == null) {
+            throw new IllegalArgumentException("map obligatoire");
+        }
         this.game = game;
+        this.arena = arena;
     }
 
     @Override
     public void show() {
-        map = new TmxMapLoader().load("maps/castle.tmx");
+        map = new TmxMapLoader().load(arena.getFile());
         arenaWidth = map.getProperties().get("width", Integer.class)
                 * map.getProperties().get("tilewidth", Integer.class);
         combatResolver = new CombatResolver();
         mapRenderer = new OrthogonalTiledMapRenderer(map);
+        ambience = new ArenaAmbience(arena, VIEW_WIDTH, VIEW_HEIGHT);
+        mapRenderer.getBatch().setColor(ambience.tint());
         arena = ArenaLoader.load(map);
         camera = new OrthographicCamera();
         viewport = new FitViewport(VIEW_WIDTH, VIEW_HEIGHT, camera);
@@ -94,6 +108,8 @@ public class GameScreen implements Screen {
         MapProperties props2 = spawn2.getProperties();
         knight2 = new Knight(props2.get("x", Float.class), props2.get("y", Float.class), false, arena);
         knight2Renderer = new KnightRenderer("colour2");
+        knight1.setTerrain(terrain);
+        knight2.setTerrain(terrain);
         // Les flèches et Espace/P/L sont propres à J2 ; J1 conserve toutes ses touches actuelles.
         knight2Controller = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
                 Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);
@@ -124,9 +140,12 @@ public class GameScreen implements Screen {
             camera.position.x = overlay.getCameraX();
             camera.update();
             mapRenderer.setView(camera);
+            ambience.update(delta);
         }
 
         mapRenderer.render(BACK_LAYERS);
+        // Couleur de la map sur le décor, sous les chevaliers qui gardent leurs vraies couleurs.
+        ambience.drawGrade(game.getShapes(), camera);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -136,6 +155,7 @@ public class GameScreen implements Screen {
         batch.end();
 
         mapRenderer.render(FRONT_LAYERS);
+        ambience.drawParticles(game.getShapes(), camera);
         // Après les décors avant pour rester visible, avant que le HUD applique sa propre caméra.
         if (debugBoxes) drawDebugBoxes();
         overlay.draw();
