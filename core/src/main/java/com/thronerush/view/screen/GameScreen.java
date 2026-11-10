@@ -27,7 +27,9 @@ import java.util.function.Consumer;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.loader.ArenaLoader;
+import com.thronerush.model.PlayerId;
 import com.thronerush.view.render.ArenaAmbience;
+import com.thronerush.view.render.DecorEffects;
 import com.thronerush.view.render.KnightRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
@@ -37,10 +39,10 @@ public class GameScreen implements Screen {
     /** Centre horizontal de l'écran 0 (x de 1920 à 2560 dans la map). */
     private static final float START_X = 2240f;
 
-    /** Calques dessinés derrière les chevaliers : decor_fond, sol. */
-    private static final int[] BACK_LAYERS = {0, 1};
+    /** Calques dessinés derrière les chevaliers : decor_fond, decor_objets, sol. */
+    private static final int[] BACK_LAYERS = {0, 1, 2};
     /** Calque dessiné devant les chevaliers : decor_avant. */
-    private static final int[] FRONT_LAYERS = {2};
+    private static final int[] FRONT_LAYERS = {3};
 
     private TiledMap map;
     /** Décor physique lu dans le calque « collisions », partagé par les deux chevaliers. */
@@ -64,6 +66,10 @@ public class GameScreen implements Screen {
     private ArenaAmbience ambience;
     /** HUD, pause et victoire (voir MatchOverlay). */
     private MatchOverlay overlay;
+    /** Halos des torches, rayons, brume, portails de victoire, éclairs. */
+    private DecorEffects decor;
+    /** Couleur temporaire réutilisée pour teinter les chevaliers pendant la cinématique. */
+    private final Color tint = new Color();
     /** Diagnostic visuel uniquement : désactivé au départ et sans influence sur la simulation. */
     private boolean debugBoxes;
     /** Arbitre neuf à chaque partie ; aucune mémoire d'impact ne traverse un redémarrage. */
@@ -111,6 +117,7 @@ public class GameScreen implements Screen {
         overlay = new MatchOverlay(game, map);
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
+        decor = new DecorEffects(map, choice, overlay.getGoals());
     }
 
     @Override
@@ -138,19 +145,41 @@ public class GameScreen implements Screen {
             ambience.update(delta);
         }
 
+        // Match gagné : le temps se fige, la cinématique prend la caméra.
+        VictoryCinematic victory = overlay.getCinematic();
+        Knight winnerKnight = null;
+        if (victory != null) {
+            winnerKnight = victory.getWinner() == PlayerId.P1 ? knight1 : knight2;
+            victory.update(delta);
+            victory.applyCamera(camera, winnerKnight);
+            mapRenderer.setView(camera);
+            // Le décor continue de vivre pendant la fête.
+            ambience.update(delta);
+            decor.update(delta);
+        } else if (!overlay.isPaused()) {
+            decor.update(delta);
+        }
+
         mapRenderer.render(BACK_LAYERS);
         // Couleur de la map sur le décor, sous les chevaliers qui gardent leurs vraies couleurs.
         ambience.drawGrade(game.getShapes(), camera);
+        decor.drawBehind(game.getShapes(), camera);
+        if (victory != null) victory.drawBehindWinner(game.getShapes(), camera, winnerKnight);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
+        if (victory != null) batch.setColor(victory.tintFor(PlayerId.P1, tint));
         knight1Renderer.draw(batch, overlay.isPaused() ? 0f : delta, knight1);
+        if (victory != null) batch.setColor(victory.tintFor(PlayerId.P2, tint));
         // Le renderer de J2 possède son propre stateTime : aucune animation n'est partagée avec J1.
         knight2Renderer.draw(batch, overlay.isPaused() ? 0f : delta, knight2);
+        batch.setColor(Color.WHITE);
         batch.end();
 
         mapRenderer.render(FRONT_LAYERS);
         ambience.drawParticles(game.getShapes(), camera);
+        if (victory != null) victory.drawCrown(game.getShapes(), camera, winnerKnight);
+        decor.drawFront(game.getShapes(), camera);
         // Après les décors avant pour rester visible, avant que le HUD applique sa propre caméra.
         if (debugBoxes) drawDebugBoxes();
         overlay.draw();
@@ -337,5 +366,6 @@ public class GameScreen implements Screen {
         overlay = null;
         gameplay = null;
         combatResolver = null;
+        decor = null;
     }
 }
