@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.loader.ArenaLoader;
+import com.thronerush.view.render.ArenaAmbience;
 import com.thronerush.view.render.KnightRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
@@ -57,6 +58,10 @@ public class GameScreen implements Screen {
     private KnightRenderer knight2Renderer;
 
     private final ThroneRushGame game;
+    /** Map choisie dans l'écran de choix de map (fichier .tmx et ambiance). */
+    private final com.thronerush.config.Arena choice;
+    /** Teinte, dégradé et particules propres à la map choisie. */
+    private ArenaAmbience ambience;
     /** HUD, pause et victoire (voir MatchOverlay). */
     private MatchOverlay overlay;
     /** Diagnostic visuel uniquement : désactivé au départ et sans influence sur la simulation. */
@@ -66,17 +71,23 @@ public class GameScreen implements Screen {
     private float arenaWidth;
     private MatchGameplay gameplay;
 
-    public GameScreen(ThroneRushGame game) {
+    public GameScreen(ThroneRushGame game, com.thronerush.config.Arena choice) {
+        if (choice == null) {
+            throw new IllegalArgumentException("map obligatoire");
+        }
         this.game = game;
+        this.choice = choice;
     }
 
     @Override
     public void show() {
-        map = new TmxMapLoader().load("maps/castle.tmx");
+        map = new TmxMapLoader().load(choice.getFile());
         arenaWidth = map.getProperties().get("width", Integer.class)
                 * map.getProperties().get("tilewidth", Integer.class);
         combatResolver = new CombatResolver();
         mapRenderer = new OrthogonalTiledMapRenderer(map);
+        ambience = new ArenaAmbience(choice, VIEW_WIDTH, VIEW_HEIGHT);
+        mapRenderer.getBatch().setColor(ambience.tint());
         arena = ArenaLoader.load(map);
         camera = new OrthographicCamera();
         viewport = new FitViewport(VIEW_WIDTH, VIEW_HEIGHT, camera);
@@ -124,9 +135,12 @@ public class GameScreen implements Screen {
             camera.position.x = overlay.getCameraX();
             camera.update();
             mapRenderer.setView(camera);
+            ambience.update(delta);
         }
 
         mapRenderer.render(BACK_LAYERS);
+        // Couleur de la map sur le décor, sous les chevaliers qui gardent leurs vraies couleurs.
+        ambience.drawGrade(game.getShapes(), camera);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -136,6 +150,7 @@ public class GameScreen implements Screen {
         batch.end();
 
         mapRenderer.render(FRONT_LAYERS);
+        ambience.drawParticles(game.getShapes(), camera);
         // Après les décors avant pour rester visible, avant que le HUD applique sa propre caméra.
         if (debugBoxes) drawDebugBoxes();
         overlay.draw();
