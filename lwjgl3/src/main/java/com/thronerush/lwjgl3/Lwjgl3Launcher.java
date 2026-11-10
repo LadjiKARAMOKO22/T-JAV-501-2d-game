@@ -29,6 +29,10 @@ public class Lwjgl3Launcher {
         //// You may also need to configure GPU drivers to fully disable Vsync; this can cause screen tearing.
 
         configuration.setWindowedMode(1280, 736);
+        // Pas de canal alpha dans le framebuffer : les dessins semi-transparents (dégradé d'ambiance,
+        // particules, HUD) abaissaient l'alpha de la fenêtre et le compositeur (WSLg, Wayland...)
+        // laissait voir le bureau à travers le jeu.
+        configuration.setBackBufferConfig(8, 8, 8, 0, 16, 0, 0);
         //// You can change these files; they are in lwjgl3/src/main/resources/ .
         //// They can also be loaded from the root of assets/ .
         configuration.setWindowIcon("libgdx128.png", "libgdx64.png", "libgdx32.png", "libgdx16.png");

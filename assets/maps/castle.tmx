@@ -121,7 +121,5 @@
   <object id="26" name="spawn_p2" x="2400" y="320"><point/></object>
   <object id="27" name="victoire" x="4448" y="0" width="32" height="368"><properties><property name="joueur" type="int" value="1"/></properties></object>
   <object id="28" name="victoire" x="0" y="0" width="32" height="368"><properties><property name="joueur" type="int" value="2"/></properties></object>
-  <object id="29" name="mort" x="2688" y="336" width="368" height="32"></object>
-  <object id="30" name="mort" x="1424" y="336" width="368" height="32"></object>
  </objectgroup>
 </map>
