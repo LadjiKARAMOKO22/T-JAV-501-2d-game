@@ -1,13 +1,15 @@
 package com.thronerush.view.screen;
 
-import com.badlogic.gdx.Input;
+import java.util.List;
+import java.util.function.Consumer;
+
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.thronerush.model.Box;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.maps.MapObject;
 import com.badlogic.gdx.maps.MapProperties;
 import com.badlogic.gdx.maps.tiled.TiledMap;
@@ -15,21 +17,23 @@ import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.thronerush.input.Controller;
 import com.thronerush.config.GameConfig;
+import com.thronerush.input.Controller;
 import com.thronerush.input.command.Command;
 import com.thronerush.model.Arena;
+import com.thronerush.model.Box;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.Knight;
+import com.thronerush.model.PlayerId;
 import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
-import java.util.function.Consumer;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.loader.ArenaLoader;
-import com.thronerush.model.PlayerId;
 import com.thronerush.view.render.ArenaAmbience;
 import com.thronerush.view.render.DecorEffects;
+import com.thronerush.view.render.FighterRenderer;
 import com.thronerush.view.render.KnightRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
@@ -51,13 +55,13 @@ public class GameScreen implements Screen {
     private OrthographicCamera camera;
     private FitViewport viewport;
     private SpriteBatch batch;
-    private KnightRenderer knight1Renderer;   // la vue (dessin)
-    private Knight knight1;
+    private Fighter knight1;
     private Controller knight1Controller;
     /** Instances indépendantes, mais classes et règles strictement communes aux deux joueurs. */
-    private Knight knight2;
+    private Fighter knight2;
     private Controller knight2Controller;
-    private KnightRenderer knight2Renderer;
+    /** Chaque combattant et son renderer, associés à la création : J1 puis J2, dans l'ordre de dessin. */
+    private List<FighterView> fighterViews;
 
     private final ThroneRushGame game;
     /** Map choisie dans l'écran de choix de map (fichier .tmx et ambiance). */
@@ -100,17 +104,13 @@ public class GameScreen implements Screen {
         camera.position.set(START_X, VIEW_HEIGHT / 2f, 0f);
 
         batch = new SpriteBatch();
-        knight1Renderer = new KnightRenderer("colour1");
-        MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
-        MapProperties props = spawn.getProperties();
-        knight1 = new Knight(props.get("x", Float.class), props.get("y", Float.class), true, arena);
+        FighterView view1 = createKnight(PlayerId.P1, "spawn_p1", true, "colour1");
+        knight1 = view1.fighter();
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
         knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W);
-        // Le second point Tiled fournit la position : aucune abscisse de départ n'est dupliquée ici.
-        MapObject spawn2 = map.getLayers().get("zones").getObjects().get("spawn_p2");
-        MapProperties props2 = spawn2.getProperties();
-        knight2 = new Knight(props2.get("x", Float.class), props2.get("y", Float.class), false, arena);
-        knight2Renderer = new KnightRenderer("colour2");
+        FighterView view2 = createKnight(PlayerId.P2, "spawn_p2", false, "colour2");
+        knight2 = view2.fighter();
+        fighterViews = List.of(view1, view2);
         // Les flèches et Espace/P/L sont propres à J2 ; J1 conserve toutes ses touches actuelles.
         knight2Controller = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
                 Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);
@@ -119,6 +119,25 @@ public class GameScreen implements Screen {
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
         decor = new DecorEffects(map, choice, overlay.getGoals());
     }
+
+    /**
+     * Seul endroit où un personnage concret est nommé : le modèle et sa vue naissent ensemble.
+     * Le point Tiled fournit la position : aucune abscisse de départ n'est dupliquée ici.
+     * @param player joueur qui contrôle ce combattant (sert à la teinte de victoire)
+     * @param spawnName nom du point d'apparition dans le calque « zones »
+     * @param facingRight orientation de départ
+     * @param colour dossier de couleur des sprites
+     * @return le combattant associé à son joueur et à son renderer
+     */
+    private FighterView createKnight(PlayerId player, String spawnName, boolean facingRight, String colour) {
+        MapObject spawn = map.getLayers().get("zones").getObjects().get(spawnName);
+        MapProperties props = spawn.getProperties();
+        Fighter knight = new Knight(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
+        return new FighterView(player, knight, new KnightRenderer(colour));
+    }
+
+    /** Un combattant, le joueur qui le contrôle et le renderer qui sait le dessiner. */
+    private record FighterView(PlayerId player, Fighter fighter, FighterRenderer renderer) { }
 
     @Override
     public void render(float delta) {
@@ -147,7 +166,7 @@ public class GameScreen implements Screen {
 
         // Match gagné : le temps se fige, la cinématique prend la caméra.
         VictoryCinematic victory = overlay.getCinematic();
-        Knight winnerKnight = null;
+        Fighter winnerKnight = null;
         if (victory != null) {
             winnerKnight = victory.getWinner() == PlayerId.P1 ? knight1 : knight2;
             victory.update(delta);
@@ -168,11 +187,12 @@ public class GameScreen implements Screen {
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
-        if (victory != null) batch.setColor(victory.tintFor(PlayerId.P1, tint));
-        knight1Renderer.draw(batch, overlay.isPaused() ? 0f : delta, knight1);
-        if (victory != null) batch.setColor(victory.tintFor(PlayerId.P2, tint));
-        // Le renderer de J2 possède son propre stateTime : aucune animation n'est partagée avec J1.
-        knight2Renderer.draw(batch, overlay.isPaused() ? 0f : delta, knight2);
+        // Chaque renderer possède son propre stateTime : aucune animation n'est partagée entre joueurs.
+        for (FighterView view : fighterViews) {
+            // Pendant la cinématique, chaque joueur reçoit sa teinte (vainqueur éclairé, vaincu assombri).
+            if (victory != null) batch.setColor(victory.tintFor(view.player(), tint));
+            view.renderer().draw(batch, overlay.isPaused() ? 0f : delta, view.fighter());
+        }
         batch.setColor(Color.WHITE);
         batch.end();
 
@@ -194,7 +214,7 @@ public class GameScreen implements Screen {
      * @param width largeur physique de la carte en pixels
      * @param events reçoit chaque coup/parade une seule fois (pas les absences de contact)
      */
-    static void advanceCombat(float delta, Knight first, Knight second, CombatResolver resolver,
+    static void advanceCombat(float delta, Fighter first, Fighter second, CombatResolver resolver,
                               float width, Consumer<CombatResult> events) {
         advanceCombat(delta, first, second, resolver, width, null, events);
     }
@@ -209,7 +229,7 @@ public class GameScreen implements Screen {
      * @param gameplay règles de match, ou null pour tester le combat isolément
      * @param events destinataire des événements de coup et parade
      */
-    static void advanceCombat(float delta, Knight first, Knight second, CombatResolver resolver,
+    static void advanceCombat(float delta, Fighter first, Fighter second, CombatResolver resolver,
                               float width, MatchGameplay gameplay, Consumer<CombatResult> events) {
         if (!Float.isFinite(delta) || delta < 0f) throw new IllegalArgumentException("delta invalide");
         float remaining = delta;
@@ -280,7 +300,7 @@ public class GameScreen implements Screen {
      * @param shapes renderer déjà ouvert ; son cycle begin/end appartient à drawDebugBoxes
      * @param knight personnage dont les méthodes communes fournissent la géométrie actuelle
      */
-    private void drawKnightBoxes(ShapeRenderer shapes, Knight knight) {
+    private void drawKnightBoxes(ShapeRenderer shapes, Fighter knight) {
         if (knight.isDead()) return; // Le cadavre n'est plus une zone de combat.
         shapes.setColor(Color.BLUE);
         drawBoxOutline(shapes, knight.getHurtbox());
@@ -313,7 +333,7 @@ public class GameScreen implements Screen {
     }
 
     /** Applique les intentions d'un contrôleur uniquement au chevalier qui lui est associé. */
-    private void applyCommands(Controller controller, Knight knight) {
+    private void applyCommands(Controller controller, Fighter knight) {
         for (Command command : controller.poll()) {
             command.execute(knight);
         }
@@ -347,9 +367,10 @@ public class GameScreen implements Screen {
 
     @Override
     public void dispose() {
-        if (knight1Renderer != null) knight1Renderer.dispose();
-        // Chaque renderer possède ses textures : il faut libérer les deux à la sortie de la partie.
-        if (knight2Renderer != null) knight2Renderer.dispose();
+        // Chaque renderer possède ses textures : il faut les libérer tous à la sortie de la partie.
+        if (fighterViews != null) {
+            for (FighterView view : fighterViews) view.renderer().dispose();
+        }
         if (batch != null) batch.dispose();
         if (mapRenderer != null) mapRenderer.dispose();
         if (map != null) map.dispose();
@@ -357,11 +378,10 @@ public class GameScreen implements Screen {
         map = null;
         arena = null;
         knight1 = null;
-        knight1Renderer = null;
         knight1Controller = null;
         knight2 = null;
         knight2Controller = null;
-        knight2Renderer = null;
+        fighterViews = null;
         batch = null;
         overlay = null;
         gameplay = null;

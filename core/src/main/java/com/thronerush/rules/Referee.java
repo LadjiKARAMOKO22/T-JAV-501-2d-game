@@ -1,6 +1,6 @@
 package com.thronerush.rules;
 
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 
 /**
@@ -11,7 +11,7 @@ import com.thronerush.model.PlayerId;
  *   <li>Le mort réapparaît aussitôt sur l'écran courant, au bord d'où il vient, face au prioritaire.</li>
  *   <li>Quand le prioritaire entre dans un nouvel écran, l'adversaire est replacé au bord opposé.</li>
  * </ul>
- * Seule la réapparition après une mort donne une seconde de protection (voir {@link Knight#protect}) ;
+ * Seule la réapparition après une mort donne une seconde de protection (voir {@link Fighter#protect}) ;
  * le replacement au changement d'écran n'en donne pas.
  * Les morts au coup d'épée (et leur délai) restent gérés par {@link MatchGameplay}.
  */
@@ -39,7 +39,7 @@ public class Referee {
      * @param knight1 chevalier du joueur 1
      * @param knight2 chevalier du joueur 2 (null accepté : partie à un seul chevalier)
      */
-    public void update(Knight knight1, Knight knight2) {
+    public void update(Fighter knight1, Fighter knight2) {
         if (match.isOver()) {
             return;
         }
@@ -53,8 +53,8 @@ public class Referee {
         if (priority == null) {
             return; // duel central avant le premier kill : pas d'écran à suivre
         }
-        Knight priorityKnight = knightOf(priority, knight1, knight2);
-        Knight opponent = knightOf(priority.opponent(), knight1, knight2);
+        Fighter priorityKnight = knightOf(priority, knight1, knight2);
+        Fighter opponent = knightOf(priority.opponent(), knight1, knight2);
         boolean opponentFell = priority == PlayerId.P1 ? fell2 : fell1;
         boolean priorityFell = priority == PlayerId.P1 ? fell1 : fell2;
         if (priorityKnight == null || priorityKnight.isDead()) {
@@ -80,11 +80,11 @@ public class Referee {
         }
     }
 
-    private static boolean hasFallen(Knight knight) {
+    private static boolean hasFallen(Fighter knight) {
         return knight != null && !knight.isDead() && knight.isInDeathZone();
     }
 
-    private static Knight knightOf(PlayerId player, Knight knight1, Knight knight2) {
+    private static Fighter knightOf(PlayerId player, Fighter knight1, Fighter knight2) {
         return player == PlayerId.P1 ? knight1 : knight2;
     }
 }

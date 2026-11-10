@@ -39,7 +39,7 @@ class MatchGameplayTest {
             gameplay.update(0.001f); assertFalse(victim.isDead());
             assertNull(match.getRespawningPlayer());
             // Bord de l'écran courant côté trône du tueur, comme au changement d'écran.
-            assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), killer), victim.getX());
+            assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), killer, victim), victim.getX());
             assertEquals(victim.getX() < attacker.getX(), victim.isFacingRight());
             long life = victim.getLifeSequence();
             gameplay.update(4f); assertEquals(life, victim.getLifeSequence());
