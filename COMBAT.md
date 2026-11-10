@@ -35,39 +35,48 @@ Aucune modification de carte, menus, HUD, contrôleurs, timings ou ressources gr
 1. **Détecter une attaque.** `getAttackHitbox()` ne fournit un rectangle que pendant ACTIVE.
    Préparation, retour et repos restent donc inoffensifs. Le resolver ignore aussi un numéro
    de coup déjà consommé. L'orientation réelle est déjà appliquée par `Box.at`.
+
 2. **Comparer les zones.** La lame de chacun est comparée au corps adverse par `Box.overlaps`.
    Une intersection doit avoir une largeur et une hauteur strictement positives : toucher
    seulement un bord ne suffit pas. Aucun calcul de proximité supplémentaire n'est utilisé.
+
 3. **Appliquer la matrice.** Après la géométrie, `canHit` examine la posture du défenseur.
    Debout/course : les trois coups passent. Accroupi : MID et LOW passent. En saut : HIGH et
    MID passent. En roulade : seul LOW passe. La roulade et le saut priment sur un éventuel
    indicateur d'accroupissement résiduel.
+
 4. **Reconnaître l'esquive.** Un chevauchement corporel interdit par cette matrice produit
    EVADED, sauf si l'autre direction donne un coup valide ou si une parade s'impose.
    Sans chevauchement, le résultat est NONE, y compris pour un saut assez haut.
    Une esquive n'épuise pas le coup : se relever pendant son activité peut exposer le corps.
+
 5. **Déterminer une parade.** Deux lames actives de même hauteur doivent se chevaucher.
    Elles peuvent donc parer sans que les corps soient à portée. À des hauteurs différentes,
    les deux contacts corporels doivent être valides dans le même sous-pas.
+
 6. **Résoudre simultanément.** `resolve` calcule les deux contacts et les deux autorisations
    avant de consommer quoi que ce soit. Deux coups valides donnent PARRY ; un seul donne HIT.
    Si une attaque touche pendant la préparation adverse, elle gagne cet échange. Ni le modèle
    ni les positions ne sont modifiés avant que cette décision soit complète.
+
 7. **Éviter les répétitions.** Chaque attaque acceptée incrémente `attackSequence`. Le resolver
    mémorise les numéros résolus par identité de chevalier. HIT et PARRY consomment les coups
    déjà engagés des deux participants : le perdant ne produit pas un coup tardif du même échange.
    Cette règle est nécessaire tant que la mort n'est pas appliquée. Un nouveau coup a un nouveau
    numéro et peut toucher normalement. Après HIT, les animations finissent sans être interrompues.
+
 8. **Appliquer la parade.** `applyParry` annule le coup et l'ancienne vitesse horizontale,
    adopte le repos debout et bloque les commandes pendant 0,3 seconde. La gravité reste active.
    Chaque personnage recule de 24 pixels en s'éloignant de l'autre. Si les centres coïncident,
    chacun recule à l'opposé de son propre regard. Le corps reste entre les limites de carte :
    le recul peut donc être inférieur à 24 pixels contre un bord. Une tolérance d'une microseconde
    élimine les résidus d'arrondi du minuteur, sans ajouter une image de blocage.
+
 9. **Intégrer dans GameScreen.** Les commandes sont toujours lues une fois par image, hors pause.
    `advanceCombat` met à jour les deux chevaliers, demande une décision, puis applique une parade
    et transmet les événements HIT/PARRY à la console. Les contacts absents ou esquivés ne sont
    pas journalisés à chaque image. Le match et le rendu conservent leur coordination existante.
+   
 10. **Préparer la suite.** `CombatResult` conserve le type, l'auteur et la cible d'un coup,
     ainsi que les deux hauteurs. Le destinataire d'un HIT pourra ultérieurement déclencher la mort
     et les règles de priorité ; aucune de ces conséquences n'est appliquée ici. Une future
