@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 /** Vérifie qu'un second personnage ne change que ses données, jamais la physique commune. */
 class AbstractFighterTest {
-    private static final float FD = AttackHeight.FRAME_DURATION;
+    private static final float FD = Knight.STATS.attackFrameDuration();
     private static final Box FLOOR = new Box(0f, 0f, 1000f, 48f);
     private static final Box WALL = new Box(400f, 48f, 16f, 200f);
     private static final Box PLATFORM = new Box(150f, 100f, 80f, 12f);
@@ -82,7 +82,7 @@ class AbstractFighterTest {
         Map<AttackHeight, List<Box>> missingLow = Map.of(
                 AttackHeight.HIGH, List.of(body), AttackHeight.MID, List.of(body));
         assertThrows(IllegalArgumentException.class,
-                () -> new FighterStats(1f, 1f, 1f, 1f, body, body, missingLow));
+                () -> new FighterStats(1f, 1f, 1f, 1f, 1f, 0f, body, body, missingLow));
         assertThrows(IllegalArgumentException.class,
                 () -> new TestFighter(0f, 0f, true, null));
     }

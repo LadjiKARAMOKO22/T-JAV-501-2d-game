@@ -36,6 +36,8 @@ public abstract class AbstractFighter implements Fighter {
     private long lifeSequence;
     /** Temps de protection restant après une réapparition, en secondes. 0 = vulnérable. */
     private float protectionTimer;
+    /** Temps restant avant de pouvoir relancer un coup, en secondes (voir {@link FighterStats#attackCooldown()}). */
+    private float attackCooldownRemaining;
 
     /**
      * Initialise une orientation propre à chaque instance sans simuler un mouvement au démarrage.
@@ -164,14 +166,15 @@ public abstract class AbstractFighter implements Fighter {
 
     /**
      * Lance un coup au sol, hors roulade, hors saut en cours de démarrage et hors protection de réapparition.
+     * Refusé aussi tant que le temps de recharge du coup précédent n'est pas écoulé.
      * Annule la course pour ne pas reprendre une ancienne vitesse après le coup.
      * @param height hauteur ; LOW adopte la posture basse, les autres la posture debout
      */
     @Override
     public final void attack(AttackHeight height) {
         if (height == null) throw new IllegalArgumentException("hauteur d'attaque obligatoire");
-        if (dead || isParryBlocked() || isProtected() || isAttacking() || isRolling()
-                || !isOnGround() || isRising()) return;
+        if (dead || isParryBlocked() || isProtected() || isAttacking() || isAttackCoolingDown()
+                || isRolling() || !isOnGround() || isRising()) return;
         attackHeight = height;
         attackSequence++;
         attackElapsed = 0f;
@@ -197,9 +200,9 @@ public abstract class AbstractFighter implements Fighter {
         return attackElapsed;
     }
 
-    /** @return phase calculée à partir des timings partagés, ou NONE hors attaque. */
+    /** @return phase calculée avec le tempo du personnage, ou NONE hors attaque. */
     public final AttackPhase getAttackPhase() {
-        return isAttacking() ? attackHeight.phaseAt(attackElapsed) : AttackPhase.NONE;
+        return isAttacking() ? attackHeight.phaseAt(attackElapsed, stats.attackFrameDuration()) : AttackPhase.NONE;
     }
 
     /**
@@ -221,13 +224,14 @@ public abstract class AbstractFighter implements Fighter {
             // Cette tolérance évite de bloquer une image supplémentaire pour ce résidu numérique.
             if (parryRemaining < 0.000001f) parryRemaining = 0f;
         }
+        // Avant le coup en cours : une recharge lancée à cette image ne doit pas déjà être entamée.
+        attackCooldownRemaining = Math.max(0f, attackCooldownRemaining - delta);
         // 1. Minuteurs. Un coup en cours (même s'il se termine à cette image) bloque le déplacement horizontal.
         boolean attackingThisFrame = isAttacking();
         if (attackingThisFrame) {
-            attackElapsed = Math.min(attackElapsed + delta, attackHeight.getDuration());
-            if (attackElapsed >= attackHeight.getDuration()) {
-                attackHeight = null;
-                attackElapsed = 0f;
+            attackElapsed = Math.min(attackElapsed + delta, attackHeight.getDuration(stats.attackFrameDuration()));
+            if (attackElapsed >= attackHeight.getDuration(stats.attackFrameDuration())) {
+                endAttack();
             }
         }
         float speedX = horizontalSpeed(attackingThisFrame);
@@ -333,7 +337,7 @@ public abstract class AbstractFighter implements Fighter {
      */
     protected Box computeAttackHitbox(AttackHeight height) {
         List<Box> frames = stats.attackFrames().get(height);
-        int frame = (int) (attackElapsed / AttackHeight.FRAME_DURATION) - height.getPreparationFrames();
+        int frame = (int) (attackElapsed / stats.attackFrameDuration()) - height.getPreparationFrames();
         Box local = frames.get(Math.max(0, Math.min(frame, frames.size() - 1)));
         return local.at(x, y, facingRight);
     }
@@ -362,8 +366,7 @@ public abstract class AbstractFighter implements Fighter {
     public final void applyParry(float displacement, float duration, float minX, float maxX) {
         if (dead) return;
         x = Math.max(minX, Math.min(maxX, x + displacement));
-        attackHeight = null;
-        attackElapsed = 0f;
+        endAttack();
         velocityX = 0f;
         rollTimer = 0f;
         crouching = false;
@@ -421,10 +424,23 @@ public abstract class AbstractFighter implements Fighter {
         protectionTimer = 0f; // la protection est donnée à part, par protect(), seulement après une mort
     }
 
+    /** @return true tant que le coup précédent recharge : un nouveau coup serait refusé. */
+    public final boolean isAttackCoolingDown() {
+        return attackCooldownRemaining > 0f;
+    }
+
+    /** Termine le coup en cours (fini ou paré) et lance son temps de recharge. Sans effet hors attaque. */
+    private void endAttack() {
+        if (attackHeight == null) return;
+        attackHeight = null;
+        attackElapsed = 0f;
+        attackCooldownRemaining = stats.attackCooldown();
+    }
+
     /** Efface les actions temporaires ; les compteurs persistants appartiennent à Match. */
     private void resetActions() {
         velocityX = velocityY = 0f;
-        rollTimer = parryRemaining = attackElapsed = 0f;
+        rollTimer = parryRemaining = attackElapsed = attackCooldownRemaining = 0f;
         attackHeight = null;
         crouching = false;
     }

@@ -15,7 +15,7 @@ public class Knight extends AbstractFighter {
      * HIGH : images 2 et 3, arc large puis lame basse. MID : images 1 et 2, le bout atteint x+44 puis x+45.
      * LOW : images 1 et 2, la deuxième ramène l'essentiel du balayage derrière l'axe.
      */
-    public static final FighterStats STATS = new FighterStats(120f, 360f, 200f, 0.6f,
+    public static final FighterStats STATS = new FighterStats(120f, 360f, 200f, 0.6f, 1f / 12f, 0f,
             new Box(-10f, 0f, 20f, 36f), new Box(-10f, 0f, 20f, 22f),
             Map.of(
                     AttackHeight.HIGH, List.of(new Box(0f, 2f, 43f, 38f), new Box(0f, 5f, 27f, 11f)),

@@ -21,7 +21,7 @@ public class TestFighter extends AbstractFighter {
         base.attackFrames().forEach((height, boxes) -> frames.put(height, boxes.stream()
                 .map(box -> new Box(box.x(), box.y(), 2f * box.width(), box.height()))
                 .toList()));
-        return new FighterStats(base.runSpeed(), base.jumpSpeed(), base.rollSpeed(), base.rollDuration(),
+        return new FighterStats(base.runSpeed(), base.jumpSpeed(), base.rollSpeed(), base.rollDuration(), base.attackFrameDuration(), base.attackCooldown(),
                 base.standingBox(), base.loweredBox(), frames);
     }
 }

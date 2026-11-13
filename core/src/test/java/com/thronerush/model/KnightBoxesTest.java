@@ -35,11 +35,11 @@ class KnightBoxesTest {
     /** Les limites sont testées juste avant, exactement à, et juste après chaque frontière. */
     @Test void hitboxesFollowExistingPhasesAtBoundaries() {
         for (AttackHeight height : AttackHeight.values()) {
-            float start = (height == AttackHeight.HIGH ? 2 : 1) * AttackHeight.FRAME_DURATION;
-            float end = start + 2 * AttackHeight.FRAME_DURATION;
+            float start = (height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration();
+            float end = start + 2 * Knight.STATS.attackFrameDuration();
             for (float time : new float[]{0f, Math.nextDown(start), start, Math.nextUp(start),
-                    start + AttackHeight.FRAME_DURATION, Math.nextDown(end), end,
-                    Math.nextUp(end), height.getDuration(), height.getDuration() + 1f}) {
+                    start + Knight.STATS.attackFrameDuration(), Math.nextDown(end), end,
+                    Math.nextUp(end), height.getDuration(Knight.STATS.attackFrameDuration()), height.getDuration(Knight.STATS.attackFrameDuration()) + 1f}) {
                 Knight knight = new Knight(100f, 48f, 48f);
                 assertNull(knight.getAttackHitbox());
                 knight.attack(height);
@@ -58,7 +58,7 @@ class KnightBoxesTest {
             left.move(-1);
             right.attack(height);
             left.attack(height);
-            float start = (height == AttackHeight.HIGH ? 2 : 1) * AttackHeight.FRAME_DURATION;
+            float start = (height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration();
             right.update(start);
             left.update(start);
             Box first = right.getAttackHitbox();
@@ -70,7 +70,7 @@ class KnightBoxesTest {
             assertEquals(first.height(), mirrored.height());
             assertTrue(first.x() >= right.getX());
             assertTrue(mirrored.x() + mirrored.width() <= left.getX());
-            right.update(AttackHeight.FRAME_DURATION);
+            right.update(Knight.STATS.attackFrameDuration());
             assertNotEquals(first, right.getAttackHitbox());
             // Lire les boîtes ne doit jamais faire avancer le coup.
             float elapsed = right.getAttackElapsed();

@@ -37,7 +37,7 @@ class OtherFighterRulesTest {
         Match match = new Match();
         MatchGameplay gameplay = new MatchGameplay(match, spear, knight, List.of(FLOOR), List.of(), WIDTH);
         spear.attack(AttackHeight.MID);
-        spear.update(1.5f * AttackHeight.FRAME_DURATION);
+        spear.update(1.5f * Knight.STATS.attackFrameDuration());
 
         assertTrue(gameplay.handleCombat(new CombatResolver().resolve(spear, knight)));
         assertTrue(knight.isDead());
@@ -51,7 +51,7 @@ class OtherFighterRulesTest {
     private static CombatResult midAttackAt70Pixels(Fighter attacker) {
         Fighter defender = new Knight(2270f, 48f, false, ARENA);
         attacker.attack(AttackHeight.MID);
-        attacker.update(1.5f * AttackHeight.FRAME_DURATION);
+        attacker.update(1.5f * Knight.STATS.attackFrameDuration());
         return new CombatResolver().resolve(attacker, defender);
     }
 }
