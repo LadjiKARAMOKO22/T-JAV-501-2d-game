@@ -1,8 +1,7 @@
 package com.thronerush.rules;
 
 import com.thronerush.config.GameConfig;
-import com.thronerush.model.Knight;
-import com.thronerush.model.KnightBoxes;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 
 /**
@@ -24,10 +23,11 @@ public class RespawnPolicy {
      * Abscisse de réapparition : bord de l'écran du côté où avance le prioritaire.
      * Comme dans MatchGameplay, la marge {@link GameConfig#RESPAWN_EDGE_MARGIN} sépare le bord
      * du corps (et non son centre) du bord de l'écran : sur le dernier écran, il reste devant le trône.
+     * @param returning personnage replacé : la largeur de son corps debout dépend de ses stats
      */
-    public static float respawnX(int screenIndex, PlayerId priority) {
+    public static float respawnX(int screenIndex, PlayerId priority, Fighter returning) {
         float halfWidth = GameConfig.SCREEN_WIDTH / 2f - GameConfig.RESPAWN_EDGE_MARGIN
-                - KnightBoxes.bodyHalfWidth();
+                - returning.getStats().standingBox().width() / 2f;
         return Match.screenCenterX(screenIndex) + priority.getGoalDirection() * halfWidth;
     }
 
@@ -43,10 +43,10 @@ public class RespawnPolicy {
      * @param priority joueur qui a la priorité
      * @param screenIndex écran courant du match
      */
-    public void respawnAhead(Knight opponent, PlayerId priority, int screenIndex) {
+    public void respawnAhead(Fighter opponent, PlayerId priority, int screenIndex) {
         if (opponent == null || priority == null) {
             throw new IllegalArgumentException("chevalier ou priorité null");
         }
-        opponent.respawn(respawnX(screenIndex, priority), groundY, respawnFacingRight(priority));
+        opponent.respawn(respawnX(screenIndex, priority, opponent), groundY, respawnFacingRight(priority));
     }
 }

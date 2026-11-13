@@ -16,10 +16,13 @@ public enum AttackHeight {
         this.recovery = recovery;
     }
 
+    /** @return nombre d'images avant la première image active : sert à numéroter les images actives. */
+    public int getPreparationFrames() { return preparation; }
+
     /** @return nombre d'images attendu dans la planche graphique. */
     public int getFrameCount() { return preparation + active + recovery; }
 
-    /** @return durée totale en secondes, partagée avec Knight. */
+    /** @return durée totale en secondes, partagée avec tous les combattants. */
     public float getDuration() { return getFrameCount() * FRAME_DURATION; }
 
     /**

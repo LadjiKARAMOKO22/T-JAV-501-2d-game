@@ -1,5 +1,5 @@
 package com.thronerush.input.command;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 
 public class CrouchCommand implements Command {
     private final boolean down;
@@ -10,8 +10,8 @@ public class CrouchCommand implements Command {
     }
 
     @Override
-    public void execute(Knight knight) {
-        knight.crouch(down);
+    public void execute(Fighter fighter) {
+        fighter.crouch(down);
     }
 
     public boolean isDown() {

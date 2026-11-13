@@ -4,7 +4,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import com.thronerush.model.AttackHeight;
 import com.thronerush.model.Box;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 
 /**
@@ -17,7 +17,7 @@ public final class CombatResolver {
     public static final float PARRY_DISTANCE = 24f;
     /** Durée du verrouillage des commandes après la rencontre des lames. */
     public static final float PARRY_DURATION = 0.3f;
-    private final Map<Knight, Long> resolved = new IdentityHashMap<>();
+    private final Map<Fighter, Long> resolved = new IdentityHashMap<>();
 
     /**
      * Examine les DEUX directions avant toute consommation de coup : aucun ordre de joueur ne gagne.
@@ -27,7 +27,7 @@ public final class CombatResolver {
      * @param second chevalier J2
      * @return décision de cet instant ; NONE si aucun contact nouveau n'est constaté
      */
-    public CombatResult resolve(Knight first, Knight second) {
+    public CombatResult resolve(Fighter first, Fighter second) {
         // Un mort n'est ni une cible ni un attaquant : même une ancienne géométrie est ignorée.
         if (first.isDead() || second.isDead()) {
             return new CombatResult(CombatResult.Type.NONE, null, null, null, null);
@@ -60,13 +60,13 @@ public final class CombatResolver {
      * @param knight attaquant à examiner
      * @return sa boîte active existante, sauf si ce numéro de coup a déjà été résolu
      */
-    private Box availableHitbox(Knight knight) {
+    private Box availableHitbox(Fighter knight) {
         return Long.valueOf(knight.getAttackSequence()).equals(resolved.get(knight))
                 ? null : knight.getAttackHitbox();
     }
 
     /** @param knight personnage dont le coup engagé est consommé ; ne bloque pas un futur coup. */
-    private void consume(Knight knight) {
+    private void consume(Fighter knight) {
         if (knight.isAttacking()) resolved.put(knight, knight.getAttackSequence());
     }
 
@@ -78,7 +78,7 @@ public final class CombatResolver {
      * @param defender personnage dont on lit la posture réelle
      * @return true si cette hauteur peut toucher cet état selon le GDD
      */
-    private boolean canHit(AttackHeight height, Knight defender) {
+    private boolean canHit(AttackHeight height, Fighter defender) {
         if (defender.isRolling()) return height == AttackHeight.LOW;
         if (!defender.isOnGround()) return height != AttackHeight.LOW;
         return !defender.isCrouching() || height != AttackHeight.HIGH;

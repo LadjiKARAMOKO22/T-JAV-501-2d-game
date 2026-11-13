@@ -14,7 +14,7 @@ import com.badlogic.gdx.maps.objects.RectangleMapObject;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
 import com.thronerush.rules.Referee;
@@ -114,7 +114,7 @@ public class MatchOverlay {
      * @param knight1 chevalier du joueur 1
      * @param knight2 chevalier du joueur 2 (null reste accepté pour les appels antérieurs)
      */
-    public void update(float delta, Knight knight1, Knight knight2) {
+    public void update(float delta, Fighter knight1, Fighter knight2) {
         if (isPaused()) {
             return;
         }
@@ -123,14 +123,14 @@ public class MatchOverlay {
         referee.update(knight1, knight2);
         PlayerId priority = match.getPriority();
         if (priority == null) return;
-        Knight priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
+        Fighter priorityKnight = priority.select(knight1, knight2);
         if (priorityKnight != null && hasReachedGoal(priority, priorityKnight)) {
             match.reachGoal(priority);
         }
     }
 
     /** Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse. */
-    private boolean hasReachedGoal(PlayerId player, Knight knight) {
+    private boolean hasReachedGoal(PlayerId player, Fighter knight) {
         Rectangle goal = goals.get(player);
         if (goal == null) {
             return false;

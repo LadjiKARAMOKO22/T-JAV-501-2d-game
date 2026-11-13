@@ -4,15 +4,15 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.utils.Disposable;
 import com.thronerush.config.GameConfig;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.Knight;
 import com.thronerush.model.AttackHeight;
 import java.util.EnumMap;
 import java.util.Map;
 
 /** Dessine un chevalier animé à partir d'une planche de sprites FreeKnight. */
-public class KnightRenderer implements Disposable {
+public class KnightRenderer implements FighterRenderer {
     private static final int FRAME_WIDTH = 120;
     private static final int FRAME_HEIGHT = 80;
     private static final float FRAME_DURATION = 0.1f;
@@ -61,7 +61,7 @@ public class KnightRenderer implements Disposable {
 
         rollSheet = new Texture("characters/knight/" + colour + "/_Roll.png");
         TextureRegion[] rollFrames = TextureRegion.split(rollSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
-        roll = new Animation<>(GameConfig.ROLL_DURATION / rollFrames.length, rollFrames);
+        roll = new Animation<>(Knight.STATS.rollDuration() / rollFrames.length, rollFrames);
         roll.setPlayMode(Animation.PlayMode.NORMAL);
 
         jumpSheet = new Texture("characters/knight/" + colour + "/_Jump.png");
@@ -87,7 +87,8 @@ public class KnightRenderer implements Disposable {
      * Dessine le chevalier, pieds posés sur sa position (bas de l'image, centre horizontal).
      * Choisit l'animation selon son mouvement et le retourne s'il regarde à gauche.
      */
-    public void draw(SpriteBatch batch, float delta, Knight knight) {
+    @Override
+    public void draw(SpriteBatch batch, float delta, Fighter knight) {
         // Une mort et une réapparition peuvent survenir entre deux dessins (grand delta).
         // La génération de vie réinitialise alors aussi l'ancienne animation de repos.
         if (renderedLife != knight.getLifeSequence()) {
@@ -144,7 +145,7 @@ public class KnightRenderer implements Disposable {
      * {@link GameConfig#RESPAWN_BLINK_PERIOD} secondes, en commençant visible.
      * Calculé depuis le minuteur du modèle, donc figé pendant la pause.
      */
-    private static boolean isBlinkedOut(Knight knight) {
+    private static boolean isBlinkedOut(Fighter knight) {
         if (!knight.isProtected()) return false;
         float elapsed = GameConfig.RESPAWN_PROTECTION - knight.getProtectionRemaining();
         return (int) (elapsed / GameConfig.RESPAWN_BLINK_PERIOD) % 2 == 1;

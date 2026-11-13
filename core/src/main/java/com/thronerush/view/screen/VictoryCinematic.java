@@ -10,7 +10,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.loader.Fonts;
@@ -89,7 +89,7 @@ public class VictoryCinematic {
     }
 
     /** Travelling et zoom vers le gagnant, plus une secousse à l'impact du titre. */
-    public void applyCamera(OrthographicCamera camera, Knight knight) {
+    public void applyCamera(OrthographicCamera camera, Fighter knight) {
         if (Float.isNaN(startX)) {
             startX = camera.position.x;
             startY = camera.position.y;
@@ -117,7 +117,7 @@ public class VictoryCinematic {
     }
 
     /** Rayons de gloire tournants derrière le gagnant, en coordonnées monde, avant les chevaliers. */
-    public void drawBehindWinner(ShapeRenderer shapes, OrthographicCamera camera, Knight knight) {
+    public void drawBehindWinner(ShapeRenderer shapes, OrthographicCamera camera, Fighter knight) {
         float grow = Interpolation.swingOut.apply(MathUtils.clamp((time - 0.2f) / 0.8f, 0f, 1f));
         if (grow <= 0f) return;
         float cx = knight.getX();
@@ -150,7 +150,7 @@ public class VictoryCinematic {
     }
 
     /** Couronne qui tombe sur la tête du gagnant, en coordonnées monde, après les chevaliers. */
-    public void drawCrown(ShapeRenderer shapes, OrthographicCamera camera, Knight knight) {
+    public void drawCrown(ShapeRenderer shapes, OrthographicCamera camera, Fighter knight) {
         if (time < CROWN_START) return;
         float k = MathUtils.clamp((time - CROWN_START) / (CROWN_LAND - CROWN_START), 0f, 1f);
         float headY = knight.getY() + 44f;
