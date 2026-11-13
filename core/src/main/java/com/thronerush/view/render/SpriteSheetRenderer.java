@@ -188,6 +188,8 @@ public class SpriteSheetRenderer implements FighterRenderer {
         runSheet.dispose();
         crouchSheet.dispose();
         rollSheet.dispose();
+        jumpSheet.dispose();
+        fallSheet.dispose();
         deathSheet.dispose();
         // Libération des trois nouvelles textures lorsque l'écran de jeu est fermé.
         for (Texture sheet : attackSheets.values()) sheet.dispose();
