@@ -53,10 +53,10 @@ public class Referee {
         if (priority == null) {
             return; // duel central avant le premier kill : pas d'écran à suivre
         }
-        Fighter priorityKnight = knightOf(priority, knight1, knight2);
-        Fighter opponent = knightOf(priority.opponent(), knight1, knight2);
-        boolean opponentFell = priority == PlayerId.P1 ? fell2 : fell1;
-        boolean priorityFell = priority == PlayerId.P1 ? fell1 : fell2;
+        Fighter priorityKnight = priority.select(knight1, knight2);
+        Fighter opponent = priority.opponent().select(knight1, knight2);
+        boolean opponentFell = priority.opponent().select(fell1, fell2);
+        boolean priorityFell = priority.select(fell1, fell2);
         if (priorityKnight == null || priorityKnight.isDead()) {
             return;
         }
@@ -82,9 +82,5 @@ public class Referee {
 
     private static boolean hasFallen(Fighter knight) {
         return knight != null && !knight.isDead() && knight.isInDeathZone();
-    }
-
-    private static Fighter knightOf(PlayerId player, Fighter knight1, Fighter knight2) {
-        return player == PlayerId.P1 ? knight1 : knight2;
     }
 }

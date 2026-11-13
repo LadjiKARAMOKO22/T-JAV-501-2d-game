@@ -123,7 +123,7 @@ public class MatchOverlay {
         referee.update(knight1, knight2);
         PlayerId priority = match.getPriority();
         if (priority == null) return;
-        Fighter priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
+        Fighter priorityKnight = priority.select(knight1, knight2);
         if (priorityKnight != null && hasReachedGoal(priority, priorityKnight)) {
             match.reachGoal(priority);
         }

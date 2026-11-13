@@ -168,7 +168,7 @@ public class GameScreen implements Screen {
         VictoryCinematic victory = overlay.getCinematic();
         Fighter winnerKnight = null;
         if (victory != null) {
-            winnerKnight = victory.getWinner() == PlayerId.P1 ? knight1 : knight2;
+            winnerKnight = victory.getWinner().select(knight1, knight2);
             victory.update(delta);
             victory.applyCamera(camera, winnerKnight);
             mapRenderer.setView(camera);

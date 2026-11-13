@@ -114,7 +114,7 @@ public final class MatchGameplay {
      * @param player identité du joueur
      * @return son unique instance de modèle
      */
-    private Fighter knight(PlayerId player) { return player == PlayerId.P1 ? first : second; }
+    private Fighter knight(PlayerId player) { return player.select(first, second); }
 
     /** @return bord gauche de l'écran courant dans le repère de la carte. */
     private float screenLeft() {
