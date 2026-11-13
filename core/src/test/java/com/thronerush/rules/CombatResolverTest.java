@@ -16,7 +16,7 @@ class CombatResolverTest {
     private Knight active(float x, boolean right, AttackHeight height) {
         Knight knight = new Knight(x, 48f, 48f, right);
         knight.attack(height);
-        knight.update((height == AttackHeight.HIGH ? 2 : 1) * AttackHeight.FRAME_DURATION);
+        knight.update((height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration());
         return knight;
     }
 
@@ -56,8 +56,8 @@ class CombatResolverTest {
             attacker.attack(height);
             CombatResolver resolver = new CombatResolver();
             assertEquals(CombatResult.Type.NONE, resolver.resolve(attacker, target).type());
-            float start = (height == AttackHeight.HIGH ? 2 : 1) * AttackHeight.FRAME_DURATION;
-            attacker.update(start + 2 * AttackHeight.FRAME_DURATION);
+            float start = (height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration();
+            attacker.update(start + 2 * Knight.STATS.attackFrameDuration());
             assertEquals(AttackPhase.RECOVERY, attacker.getAttackPhase());
             assertEquals(CombatResult.Type.NONE, resolver.resolve(attacker, target).type());
             attacker.update(1f);
@@ -85,7 +85,7 @@ class CombatResolverTest {
         first.update(0.02f);
         assertEquals(CombatResult.Type.NONE, resolver.resolve(first, second).type());
         first.update(1f);
-        first.attack(AttackHeight.MID); first.update(AttackHeight.FRAME_DURATION);
+        first.attack(AttackHeight.MID); first.update(Knight.STATS.attackFrameDuration());
         assertEquals(CombatResult.Type.HIT, resolver.resolve(first, second).type());
     }
 
@@ -117,13 +117,13 @@ class CombatResolverTest {
                     : new CombatResolver().resolve(left, right)).type());
             // HIGH est encore en préparation quand MID touche : un seul gagnant.
             left = new Knight(100f, 48f, 48f);
-            left.attack(AttackHeight.HIGH); left.update(AttackHeight.FRAME_DURATION);
+            left.attack(AttackHeight.HIGH); left.update(Knight.STATS.attackFrameDuration());
             right = active(130f, false, AttackHeight.MID);
             CombatResolver resolver = new CombatResolver();
             CombatResult result = swapped ? resolver.resolve(right, left) : resolver.resolve(left, right);
             assertEquals(CombatResult.Type.HIT, result.type());
             assertEquals(swapped ? PlayerId.P1 : PlayerId.P2, result.attacker());
-            left.update(AttackHeight.FRAME_DURATION);
+            left.update(Knight.STATS.attackFrameDuration());
             assertEquals(CombatResult.Type.NONE, resolver.resolve(left, right).type());
         }
     }

@@ -25,6 +25,7 @@ import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
 import com.thronerush.model.Knight;
 import com.thronerush.model.PlayerId;
+import com.thronerush.model.Spearman;
 import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
@@ -34,7 +35,7 @@ import com.thronerush.view.loader.ArenaLoader;
 import com.thronerush.view.render.ArenaAmbience;
 import com.thronerush.view.render.DecorEffects;
 import com.thronerush.view.render.FighterRenderer;
-import com.thronerush.view.render.KnightRenderer;
+import com.thronerush.view.render.SpriteSheetRenderer;
 
 /** Écran de jeu : affiche l'arène chargée depuis Tiled. */
 public class GameScreen implements Screen {
@@ -104,11 +105,12 @@ public class GameScreen implements Screen {
         camera.position.set(START_X, VIEW_HEIGHT / 2f, 0f);
 
         batch = new SpriteBatch();
-        FighterView view1 = createKnight(PlayerId.P1, "spawn_p1", true, "colour1");
+        // Personnages fixes en attendant l'écran de choix : J1 chevalier, J2 lancier.
+        FighterView view1 = createFighter(PlayerId.P1, "spawn_p1", true, Knight::new, "knight", "colour1");
         knight1 = view1.fighter();
         // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
         knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W);
-        FighterView view2 = createKnight(PlayerId.P2, "spawn_p2", false, "colour2");
+        FighterView view2 = createFighter(PlayerId.P2, "spawn_p2", false, Spearman::new, "spearman", "colour2");
         knight2 = view2.fighter();
         fighterViews = List.of(view1, view2);
         // Les flèches et Espace/P/L sont propres à J2 ; J1 conserve toutes ses touches actuelles.
@@ -126,14 +128,23 @@ public class GameScreen implements Screen {
      * @param player joueur qui contrôle ce combattant (sert à la teinte de victoire)
      * @param spawnName nom du point d'apparition dans le calque « zones »
      * @param facingRight orientation de départ
+     * @param factory constructeur du personnage, par exemple {@code Knight::new}
+     * @param character dossier des sprites du personnage dans assets/characters
      * @param colour dossier de couleur des sprites
      * @return le combattant associé à son joueur et à son renderer
      */
-    private FighterView createKnight(PlayerId player, String spawnName, boolean facingRight, String colour) {
+    private FighterView createFighter(PlayerId player, String spawnName, boolean facingRight,
+                                      FighterFactory factory, String character, String colour) {
         MapObject spawn = map.getLayers().get("zones").getObjects().get(spawnName);
         MapProperties props = spawn.getProperties();
-        Fighter knight = new Knight(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
-        return new FighterView(player, knight, new KnightRenderer(colour));
+        Fighter fighter = factory.create(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
+        return new FighterView(player, fighter, new SpriteSheetRenderer(character, colour, fighter.getStats()));
+    }
+
+    /** Fabrique d'un personnage concret : la signature commune aux constructeurs de Knight et Spearman. */
+    @FunctionalInterface
+    private interface FighterFactory {
+        Fighter create(float x, float y, boolean facingRight, Arena arena);
     }
 
     /** Un combattant, le joueur qui le contrôle et le renderer qui sait le dessiner. */

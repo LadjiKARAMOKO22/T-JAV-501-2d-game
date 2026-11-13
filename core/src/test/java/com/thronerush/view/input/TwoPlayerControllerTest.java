@@ -80,8 +80,8 @@ class TwoPlayerControllerTest {
             apply(p1, first); apply(p2, second);
             assertEquals(AttackHeight.MID, first.getAttackHeight());
             assertEquals(AttackHeight.HIGH, second.getAttackHeight());
-            first.update(AttackHeight.FRAME_DURATION);
-            second.update(2 * AttackHeight.FRAME_DURATION);
+            first.update(Knight.STATS.attackFrameDuration());
+            second.update(2 * Knight.STATS.attackFrameDuration());
             assertNotNull(first.getAttackHitbox());
             assertNotNull(second.getAttackHitbox());
             assertTrue(first.getAttackHitbox().x() >= first.getX());

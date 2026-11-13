@@ -166,7 +166,7 @@ class MatchGameplayTest {
         assertFalse(gameplay.handleCombat(new CombatResult(CombatResult.Type.PARRY,
                 null, null, AttackHeight.MID, AttackHeight.MID)));
         assertNull(match.getPriority()); assertNull(match.getRespawningPlayer());
-        a.attack(AttackHeight.MID); a.update(AttackHeight.FRAME_DURATION);
+        a.attack(AttackHeight.MID); a.update(Knight.STATS.attackFrameDuration());
         b.die();
         assertEquals(CombatResult.Type.NONE, new CombatResolver().resolve(a, b).type());
         assertFalse(gameplay.handleCombat(hit(PlayerId.P1)));

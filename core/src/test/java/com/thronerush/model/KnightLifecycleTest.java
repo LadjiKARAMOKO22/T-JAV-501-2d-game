@@ -9,7 +9,7 @@ class KnightLifecycleTest {
     @Test void deathIsIdempotentAndLocksEveryAction() {
         Knight knight = new Knight(100f, 48f, 48f);
         knight.attack(AttackHeight.MID);
-        knight.update(AttackHeight.FRAME_DURATION);
+        knight.update(Knight.STATS.attackFrameDuration());
         assertNotNull(knight.getAttackHitbox());
         assertTrue(knight.die());
         knight.update(0.2f);

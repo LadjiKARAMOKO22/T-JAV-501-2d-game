@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
  */
 class KnightCharacterizationTest {
     private static final float EPS = 0.001f;
-    private static final float FD = AttackHeight.FRAME_DURATION;
+    private static final float FD = Knight.STATS.attackFrameDuration();
 
     @Test void runsAt120PixelsPerSecondAndTurnsTowardsItsDirection() {
         Knight knight = new Knight(100f, 48f, 48f);
