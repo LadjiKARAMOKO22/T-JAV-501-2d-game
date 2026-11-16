@@ -108,14 +108,11 @@ public class GameScreen implements Screen {
         // Personnages fixes en attendant l'écran de choix : J1 chevalier, J2 lancier.
         FighterView view1 = createFighter(PlayerId.P1, "spawn_p1", true, Knight::new, "knight", "colour1");
         knight1 = view1.fighter();
-        // Les codes LibGDX suivent la position QWERTY : Keys.A est la touche Q d'un clavier AZERTY.
-        knight1Controller = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W);
+        knight1Controller = new KeyController(game.getKeyBindings(), PlayerId.P1);
         FighterView view2 = createFighter(PlayerId.P2, "spawn_p2", false, Spearman::new, "spearman", "colour2");
         knight2 = view2.fighter();
         fighterViews = List.of(view1, view2);
-        // Les flèches et Espace/P/L sont propres à J2 ; J1 conserve toutes ses touches actuelles.
-        knight2Controller = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
-                Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);
+        knight2Controller = new KeyController(game.getKeyBindings(), PlayerId.P2);
         overlay = new MatchOverlay(game, map);
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);

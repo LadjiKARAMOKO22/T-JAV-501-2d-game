@@ -42,6 +42,14 @@ public abstract class MenuScreen extends ScreenAdapter {
     /** Construit les entrées du menu ; appelé à chaque affichage de l'écran. */
     protected abstract MenuList createMenu();
 
+    /**
+     * Laisse l'écran lire le clavier avant le menu (saisie d'une touche, par exemple).
+     * @return true si l'entrée de cette image est consommée : ni Échap ni le menu ne la voient
+     */
+    protected boolean interceptInput() {
+        return false;
+    }
+
     /** Action de la touche Échap ; par défaut, retour au menu principal. */
     protected void onBack() {
         game.showMainMenu();
@@ -72,10 +80,12 @@ public abstract class MenuScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
         time += delta;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            onBack();
-        } else {
-            menu.update(viewport);
+        if (!interceptInput()) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                onBack();
+            } else {
+                menu.update(viewport);
+            }
         }
 
         ScreenUtils.clear(0f, 0f, 0f, 1f);

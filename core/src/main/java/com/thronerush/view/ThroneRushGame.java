@@ -7,6 +7,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.thronerush.config.Arena;
 import com.thronerush.model.PlayerId;
+import com.thronerush.view.input.KeyBindings;
+import com.thronerush.view.input.KeyBindingsStore;
 import com.thronerush.view.loader.Fonts;
 import com.thronerush.view.screen.ControlsScreen;
 import com.thronerush.view.screen.CreditsScreen;
@@ -34,11 +36,16 @@ public class ThroneRushGame extends Game {
     /** Taille du repère des menus et du HUD : la même que la vue du jeu (un écran de l'arène). */
     public static final float UI_WIDTH = 640f;
     public static final float UI_HEIGHT = 368f;
+    /** Fichier de préférences LibGDX où sont sauvegardées les touches. */
+    private static final String PREFERENCES_NAME = "thronerush-controls";
 
     private SpriteBatch batch;
     private ShapeRenderer shapes;
     private Fonts fonts;
     private MenuBackground menuBackground;
+    private KeyBindingsStore keyBindingsStore;
+    /** Unique table des touches : lue par les contrôleurs en partie, modifiée par l'écran des contrôles. */
+    private KeyBindings keyBindings;
     /** Écran à afficher au début de la prochaine image. */
     private Screen pendingScreen;
     /** Map du prochain match, choisie dans l'écran de choix de map. */
@@ -50,6 +57,8 @@ public class ThroneRushGame extends Game {
         shapes = new ShapeRenderer();
         fonts = new Fonts();
         menuBackground = new MenuBackground();
+        keyBindingsStore = new KeyBindingsStore(Gdx.app.getPreferences(PREFERENCES_NAME));
+        keyBindings = keyBindingsStore.load();
         setScreen(new MainMenuScreen(this));
     }
 
@@ -128,6 +137,15 @@ public class ThroneRushGame extends Game {
 
     public MenuBackground getMenuBackground() {
         return menuBackground;
+    }
+
+    public KeyBindings getKeyBindings() {
+        return keyBindings;
+    }
+
+    /** Écrit les touches actuelles sur le disque. */
+    public void saveKeyBindings() {
+        keyBindingsStore.save(keyBindings);
     }
 
     @Override
