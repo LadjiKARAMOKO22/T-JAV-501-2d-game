@@ -23,16 +23,14 @@ public class MenuList {
     private static final float HIT_PADDING_X = 12f;
     private static final float HIT_PADDING_Y = 6f;
 
-    private final List<String> labels = new ArrayList<>();
-    private final List<Runnable> actions = new ArrayList<>();
-    private final List<Rectangle> hitBoxes = new ArrayList<>();
+    private final List<Entry> entries = new ArrayList<>();
     private final BitmapFont font;
     private final Vector2 mouse = new Vector2();
     private final float[] size = new float[2];
 
-    private float centerX;
-    private float topY;
-    private float spacing;
+    private final float centerX;
+    private final float topY;
+    private final float spacing;
     private int selected;
     private boolean mouseTracked;
     private int lastMouseX;
@@ -51,25 +49,44 @@ public class MenuList {
         this.spacing = spacing;
     }
 
-    /** Ajoute une entrée. L'action est exécutée quand le joueur la valide. */
+    /** Ajoute une entrée sous la précédente. L'action est exécutée quand le joueur la valide. */
     public MenuList add(String label, Runnable action) {
-        labels.add(label);
-        actions.add(action);
-        hitBoxes.add(new Rectangle());
-        layoutHitBox(labels.size() - 1);
+        return add(label, centerX, topY - entries.size() * spacing, action);
+    }
+
+    /**
+     * Ajoute une entrée à une position libre (grille, colonnes...).
+     * L'ordre d'ajout reste l'ordre de navigation au clavier.
+     */
+    public MenuList add(String label, float entryCenterX, float entryTop, Runnable action) {
+        Entry entry = new Entry(entryCenterX, entryTop, action);
+        entries.add(entry);
+        setLabel(entries.size() - 1, label);
         return this;
+    }
+
+    /** Change le texte d'une entrée et recalcule sa zone cliquable. */
+    public void setLabel(int index, String label) {
+        Entry entry = entries.get(index);
+        entry.label = label;
+        UiText.measure(font, label, size);
+        entry.hitBox.set(
+                entry.centerX - size[0] / 2f - HIT_PADDING_X,
+                entry.top - size[1] - HIT_PADDING_Y,
+                size[0] + 2f * HIT_PADDING_X,
+                size[1] + 2f * HIT_PADDING_Y);
     }
 
     /** Lit le clavier et la souris. À appeler une fois par image, avant {@link #draw}. */
     public void update(Viewport viewport) {
-        if (labels.isEmpty()) {
+        if (entries.isEmpty()) {
             return;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)) {
-            selected = (selected - 1 + labels.size()) % labels.size();
+            selected = (selected - 1 + entries.size()) % entries.size();
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {
-            selected = (selected + 1) % labels.size();
+            selected = (selected + 1) % entries.size();
         }
 
         int hovered = hoveredEntry(viewport);
@@ -87,23 +104,23 @@ public class MenuList {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
                 || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_ENTER)
                 || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
-            actions.get(selected).run();
+            entries.get(selected).action.run();
         } else if (hovered >= 0 && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             selected = hovered;
-            actions.get(hovered).run();
+            entries.get(hovered).action.run();
         }
     }
 
     /** Dessine les entrées ; celle sélectionnée est encadrée de chevrons. Entre begin() et end(). */
     public void draw(SpriteBatch batch, float time) {
-        for (int i = 0; i < labels.size(); i++) {
-            float y = entryTop(i);
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
             if (i == selected) {
                 // Léger clignotement des chevrons pour attirer l'œil.
-                String text = (time % 0.8f < 0.55f) ? "> " + labels.get(i) + " <" : "  " + labels.get(i) + "  ";
-                UiText.drawCentered(batch, font, text, Palette.HIGHLIGHT, centerX, y);
+                String text = (time % 0.8f < 0.55f) ? "> " + entry.label + " <" : "  " + entry.label + "  ";
+                UiText.drawCentered(batch, font, text, Palette.HIGHLIGHT, entry.centerX, entry.top);
             } else {
-                UiText.drawCentered(batch, font, labels.get(i), Palette.TEXT_DIM, centerX, y);
+                UiText.drawCentered(batch, font, entry.label, Palette.TEXT_DIM, entry.centerX, entry.top);
             }
         }
     }
@@ -113,35 +130,36 @@ public class MenuList {
     }
 
     public void setSelected(int index) {
-        if (index < 0 || index >= labels.size()) {
+        if (index < 0 || index >= entries.size()) {
             throw new IndexOutOfBoundsException("entrée inexistante : " + index);
         }
         selected = index;
-    }
-
-    private float entryTop(int index) {
-        return topY - index * spacing;
-    }
-
-    private void layoutHitBox(int index) {
-        UiText.measure(font, labels.get(index), size);
-        float top = entryTop(index);
-        hitBoxes.get(index).set(
-                centerX - size[0] / 2f - HIT_PADDING_X,
-                top - size[1] - HIT_PADDING_Y,
-                size[0] + 2f * HIT_PADDING_X,
-                size[1] + 2f * HIT_PADDING_Y);
     }
 
     /** @return l'index de l'entrée sous la souris, ou -1 */
     private int hoveredEntry(Viewport viewport) {
         mouse.set(Gdx.input.getX(), Gdx.input.getY());
         viewport.unproject(mouse);
-        for (int i = 0; i < hitBoxes.size(); i++) {
-            if (hitBoxes.get(i).contains(mouse)) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).hitBox.contains(mouse)) {
                 return i;
             }
         }
         return -1;
+    }
+
+    /** Une entrée : position fixe, texte modifiable, zone cliquable recalculée avec le texte. */
+    private static final class Entry {
+        private final float centerX;
+        private final float top;
+        private final Runnable action;
+        private final Rectangle hitBox = new Rectangle();
+        private String label;
+
+        private Entry(float centerX, float top, Runnable action) {
+            this.centerX = centerX;
+            this.top = top;
+            this.action = action;
+        }
     }
 }

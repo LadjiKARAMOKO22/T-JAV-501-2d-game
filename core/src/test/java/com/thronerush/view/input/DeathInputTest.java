@@ -7,6 +7,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.thronerush.input.command.Command;
 import com.thronerush.model.Knight;
+import com.thronerush.model.PlayerId;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,9 +26,8 @@ class DeathInputTest {
                 });
         try {
             KeyController[] controllers = {
-                new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W),
-                new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
-                        Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P)
+                new KeyController(KeyBindings.defaults(), PlayerId.P1),
+                new KeyController(KeyBindings.defaults(), PlayerId.P2)
             };
             for (int index = 0; index < controllers.length; index++) {
                 int attack = index == 0 ? Input.Keys.F : Input.Keys.SPACE;
