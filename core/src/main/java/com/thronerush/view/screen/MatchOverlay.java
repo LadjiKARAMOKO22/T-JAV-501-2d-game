@@ -14,7 +14,7 @@ import com.badlogic.gdx.maps.objects.RectangleMapObject;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
 import com.thronerush.rules.Referee;
@@ -55,6 +55,8 @@ public class MatchOverlay {
     /** Temps passé dans le menu de pause, pour le clignotement de la sélection. */
     private float pauseTime;
     private boolean victoryRequested;
+    /** Cinématique jouée dans l'arène entre le trône atteint et l'écran de victoire. */
+    private VictoryCinematic cinematic;
 
     /** @param map la map de la partie, pour lire les zones « victoire » du calque « zones » */
     public MatchOverlay(ThroneRushGame game, TiledMap map) {
@@ -112,7 +114,7 @@ public class MatchOverlay {
      * @param knight1 chevalier du joueur 1
      * @param knight2 chevalier du joueur 2 (null reste accepté pour les appels antérieurs)
      */
-    public void update(float delta, Knight knight1, Knight knight2) {
+    public void update(float delta, Fighter knight1, Fighter knight2) {
         if (isPaused()) {
             return;
         }
@@ -121,14 +123,14 @@ public class MatchOverlay {
         referee.update(knight1, knight2);
         PlayerId priority = match.getPriority();
         if (priority == null) return;
-        Knight priorityKnight = priority == PlayerId.P1 ? knight1 : knight2;
+        Fighter priorityKnight = priority.select(knight1, knight2);
         if (priorityKnight != null && hasReachedGoal(priority, priorityKnight)) {
             match.reachGoal(priority);
         }
     }
 
     /** Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse. */
-    private boolean hasReachedGoal(PlayerId player, Knight knight) {
+    private boolean hasReachedGoal(PlayerId player, Fighter knight) {
         Rectangle goal = goals.get(player);
         if (goal == null) {
             return false;
@@ -147,6 +149,19 @@ public class MatchOverlay {
         return match;
     }
 
+    /** @return zones « victoire » lues dans la map, par joueur (lecture seule) */
+    public Map<PlayerId, Rectangle> getGoals() {
+        return java.util.Collections.unmodifiableMap(goals);
+    }
+
+    /** @return la cinématique de victoire en cours, ou null tant que le match n'est pas terminé */
+    public VictoryCinematic getCinematic() {
+        if (cinematic == null && match.isOver()) {
+            cinematic = new VictoryCinematic(match.getWinner());
+        }
+        return cinematic;
+    }
+
     /** Dessine le HUD, puis le menu de pause s'il est ouvert. À appeler après le dessin du monde. */
     public void draw() {
         if (paused) {
@@ -157,14 +172,19 @@ public class MatchOverlay {
         hudViewport.apply();
         batch.setProjectionMatrix(hudViewport.getCamera().combined);
         shapes.setProjectionMatrix(hudViewport.getCamera().combined);
+        VictoryCinematic victory = getCinematic();
+        if (victory != null) {
+            // Le HUD s'efface : place à la cinématique, puis à l'écran de victoire.
+            victory.drawUi(batch, shapes, game.getFonts());
+            if (victory.isFinished() && !victoryRequested) {
+                victoryRequested = true;
+                game.showVictory(match.getWinner());
+            }
+            return;
+        }
         hud.draw(batch, shapes, match, match.getElapsed());
         if (paused) {
             drawPauseMenu(batch, shapes);
-        }
-
-        if (match.isOver() && !victoryRequested) {
-            victoryRequested = true;
-            game.showVictory(match.getWinner());
         }
     }
 

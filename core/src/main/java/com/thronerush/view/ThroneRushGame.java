@@ -5,12 +5,16 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.thronerush.config.Arena;
 import com.thronerush.model.PlayerId;
+import com.thronerush.view.input.KeyBindings;
+import com.thronerush.view.input.KeyBindingsStore;
 import com.thronerush.view.loader.Fonts;
 import com.thronerush.view.screen.ControlsScreen;
 import com.thronerush.view.screen.CreditsScreen;
 import com.thronerush.view.screen.GameScreen;
 import com.thronerush.view.screen.MainMenuScreen;
+import com.thronerush.view.screen.MapSelectScreen;
 import com.thronerush.view.screen.VictoryScreen;
 import com.thronerush.view.ui.MenuBackground;
 
@@ -18,11 +22,11 @@ import com.thronerush.view.ui.MenuBackground;
  * {@link com.badlogic.gdx.ApplicationListener} partagé par toutes les plateformes.
  * Possède les ressources communes (batch, polices, fond des menus) et gère l'enchaînement des écrans :
  * <pre>
- * Menu principal ─┬─ Jouer ──► Partie ──(Échap)──► Pause ─┬─ Reprendre
- *                 │              │                        ├─ Recommencer ──► Partie
- *                 │              │                        └─ Retour au menu
- *                 │              └─ trône atteint ──► Victoire ─┬─ Rejouer ──► Partie
- *                 │                                              └─ Menu principal
+ * Menu principal ─┬─ Jouer ──► Choix de la map ──► Partie ──(Échap)──► Pause ─┬─ Reprendre
+ *                 │                                  │                        ├─ Recommencer ──► Partie
+ *                 │                                  │                        └─ Retour au menu
+ *                 │                                  └─ trône atteint ──► Victoire ─┬─ Rejouer ──► Partie
+ *                 │                                                                  └─ Menu principal
  *                 ├─ Contrôles ──► Retour
  *                 ├─ Crédits ────► Retour
  *                 └─ Quitter
@@ -32,13 +36,20 @@ public class ThroneRushGame extends Game {
     /** Taille du repère des menus et du HUD : la même que la vue du jeu (un écran de l'arène). */
     public static final float UI_WIDTH = 640f;
     public static final float UI_HEIGHT = 368f;
+    /** Fichier de préférences LibGDX où sont sauvegardées les touches. */
+    private static final String PREFERENCES_NAME = "thronerush-controls";
 
     private SpriteBatch batch;
     private ShapeRenderer shapes;
     private Fonts fonts;
     private MenuBackground menuBackground;
+    private KeyBindingsStore keyBindingsStore;
+    /** Unique table des touches : lue par les contrôleurs en partie, modifiée par l'écran des contrôles. */
+    private KeyBindings keyBindings;
     /** Écran à afficher au début de la prochaine image. */
     private Screen pendingScreen;
+    /** Map du prochain match, choisie dans l'écran de choix de map. */
+    private Arena arena = Arena.CHATEAU;
 
     @Override
     public void create() {
@@ -46,6 +57,8 @@ public class ThroneRushGame extends Game {
         shapes = new ShapeRenderer();
         fonts = new Fonts();
         menuBackground = new MenuBackground();
+        keyBindingsStore = new KeyBindingsStore(Gdx.app.getPreferences(PREFERENCES_NAME));
+        keyBindings = keyBindingsStore.load();
         setScreen(new MainMenuScreen(this));
     }
 
@@ -70,9 +83,28 @@ public class ThroneRushGame extends Game {
         changeScreen(new MainMenuScreen(this));
     }
 
-    /** Lance un nouveau match (aussi utilisé par « Recommencer » et « Rejouer »). */
+    /** Ouvre l'écran de choix de la map. */
+    public void chooseMap() {
+        changeScreen(new MapSelectScreen(this));
+    }
+
+    /** Lance un match sur la map choisie et la retient pour « Recommencer » et « Rejouer ». */
+    public void startMatch(Arena chosen) {
+        if (chosen == null) {
+            throw new IllegalArgumentException("map obligatoire");
+        }
+        arena = chosen;
+        startMatch();
+    }
+
+    /** Relance un match sur la dernière map choisie (« Recommencer » et « Rejouer »). */
     public void startMatch() {
-        changeScreen(new GameScreen(this));
+        changeScreen(new GameScreen(this, arena));
+    }
+
+    /** @return la dernière map choisie (le château par défaut) */
+    public Arena getArena() {
+        return arena;
     }
 
     public void showControls() {
@@ -105,6 +137,15 @@ public class ThroneRushGame extends Game {
 
     public MenuBackground getMenuBackground() {
         return menuBackground;
+    }
+
+    public KeyBindings getKeyBindings() {
+        return keyBindings;
+    }
+
+    /** Écrit les touches actuelles sur le disque. */
+    public void saveKeyBindings() {
+        keyBindingsStore.save(keyBindings);
     }
 
     @Override

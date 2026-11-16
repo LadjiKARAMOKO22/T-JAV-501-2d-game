@@ -42,9 +42,24 @@ public abstract class MenuScreen extends ScreenAdapter {
     /** Construit les entrées du menu ; appelé à chaque affichage de l'écran. */
     protected abstract MenuList createMenu();
 
+    /**
+     * Laisse l'écran lire le clavier avant le menu (saisie d'une touche, par exemple).
+     * @return true si l'entrée de cette image est consommée : ni Échap ni le menu ne la voient
+     */
+    protected boolean interceptInput() {
+        return false;
+    }
+
     /** Action de la touche Échap ; par défaut, retour au menu principal. */
     protected void onBack() {
         game.showMainMenu();
+    }
+
+    /**
+     * Dessin libre posé sur le voile sombre, sous le texte (aperçu, cadres...).
+     * Appelé hors de tout begin()/end() ; le viewport des menus doit être actif à la sortie.
+     */
+    protected void drawUnderlay(float delta) {
     }
 
     /** Contenu propre à l'écran, dessiné entre le titre et le menu. Entre begin() et end(). */
@@ -65,10 +80,12 @@ public abstract class MenuScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
         time += delta;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            onBack();
-        } else {
-            menu.update(viewport);
+        if (!interceptInput()) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                onBack();
+            } else {
+                menu.update(viewport);
+            }
         }
 
         ScreenUtils.clear(0f, 0f, 0f, 1f);
@@ -89,6 +106,8 @@ public abstract class MenuScreen extends ScreenAdapter {
         shapes.setColor(Palette.OVERLAY);
         shapes.rect(0f, 0f, WIDTH, HEIGHT);
         shapes.end();
+
+        drawUnderlay(delta);
 
         batch.begin();
         UiText.drawCentered(batch, titleFont(), title, Palette.TITLE, CENTER_X, titleTop());

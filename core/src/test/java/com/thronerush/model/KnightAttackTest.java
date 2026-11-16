@@ -13,18 +13,18 @@ class KnightAttackTest {
             new AttackCommand(height).execute(knight);
             assertEquals(height, knight.getAttackHeight());
             assertEquals(AttackPhase.PREPARATION, knight.getAttackPhase());
-            float preparation = (height == AttackHeight.HIGH ? 2 : 1) * AttackHeight.FRAME_DURATION;
+            float preparation = (height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration();
             knight.update(preparation);
             assertEquals(AttackPhase.ACTIVE, knight.getAttackPhase());
-            knight.update(2 * AttackHeight.FRAME_DURATION);
+            knight.update(2 * Knight.STATS.attackFrameDuration());
             assertEquals(AttackPhase.RECOVERY, knight.getAttackPhase());
             knight.update(1f);
             assertFalse(knight.isAttacking());
             assertNull(knight.getAttackHeight());
             assertEquals(AttackPhase.NONE, knight.getAttackPhase());
         }
-        assertEquals(0.5f, AttackHeight.HIGH.getDuration(), 0.0001f);
-        assertEquals(1f / 3f, AttackHeight.MID.getDuration(), 0.0001f);
+        assertEquals(0.5f, AttackHeight.HIGH.getDuration(Knight.STATS.attackFrameDuration()), 0.0001f);
+        assertEquals(1f / 3f, AttackHeight.MID.getDuration(Knight.STATS.attackFrameDuration()), 0.0001f);
         assertEquals(4, AttackHeight.LOW.getFrameCount());
     }
 
@@ -86,7 +86,7 @@ class KnightAttackTest {
         assertTrue(knight.isCrouching());
         knight.update(0f); // delta nul : même horloge que pendant une pause.
         assertEquals(0f, knight.getAttackElapsed());
-        knight.update(AttackHeight.LOW.getDuration());
+        knight.update(AttackHeight.LOW.getDuration(Knight.STATS.attackFrameDuration()));
         assertFalse(knight.isAttacking());
         knight.crouch(false);
         assertFalse(knight.isCrouching());

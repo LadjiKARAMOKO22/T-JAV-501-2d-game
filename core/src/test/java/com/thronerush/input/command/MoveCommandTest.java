@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.thronerush.config.GameConfig;
 import com.thronerush.model.Knight;
 
 class MoveCommandTest {
@@ -17,7 +16,7 @@ class MoveCommandTest {
         Knight knight = new Knight(0f, 0f, 48);
         new MoveCommand(1).execute(knight);
         knight.update(1f);
-        assertEquals(GameConfig.RUN_SPEED, knight.getX(), 0.001f);
+        assertEquals(Knight.STATS.runSpeed(), knight.getX(), 0.001f);
         assertTrue(knight.isFacingRight());
     }
 
@@ -26,7 +25,7 @@ class MoveCommandTest {
         Knight knight = new Knight(0f, 0f,48 );
         new MoveCommand(-1).execute(knight);
         knight.update(1f);
-        assertEquals(-GameConfig.RUN_SPEED, knight.getX(), 0.001f);
+        assertEquals(-Knight.STATS.runSpeed(), knight.getX(), 0.001f);
         assertFalse(knight.isFacingRight());
     }
 

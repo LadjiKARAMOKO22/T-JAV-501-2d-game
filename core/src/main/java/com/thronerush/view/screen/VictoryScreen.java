@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.thronerush.model.PlayerId;
 import com.thronerush.view.ThroneRushGame;
+import com.thronerush.view.render.Celebration;
 import com.thronerush.view.ui.MenuList;
 import com.thronerush.view.ui.Palette;
 import com.thronerush.view.ui.UiText;
@@ -18,6 +19,22 @@ public class VictoryScreen extends MenuScreen {
             throw new IllegalArgumentException("winner ne peut pas être null");
         }
         this.winner = winner;
+    }
+
+    /** Les feux d'artifice continuent derrière le menu de fin de match. */
+    private Celebration celebration;
+
+    @Override
+    public void show() {
+        super.show();
+        celebration = new Celebration(WIDTH, HEIGHT, Palette.of(winner)).fireworks(true).confetti(true).interval(0.6f);
+    }
+
+    @Override
+    protected void drawUnderlay(float delta) {
+        celebration.update(delta);
+        game.getShapes().setProjectionMatrix(viewport.getCamera().combined);
+        celebration.draw(game.getShapes());
     }
 
     @Override

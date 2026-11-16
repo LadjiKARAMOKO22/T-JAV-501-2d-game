@@ -25,6 +25,16 @@ public enum PlayerId {
         return goalDirection;
     }
 
+    /**
+     * Seul endroit qui associe un joueur à « sa » valeur parmi deux (chevalier, couleur, état…).
+     * @param forP1 valeur du joueur 1
+     * @param forP2 valeur du joueur 2
+     * @return forP1 pour P1, forP2 pour P2
+     */
+    public <T> T select(T forP1, T forP2) {
+        return this == P1 ? forP1 : forP2;
+    }
+
     public PlayerId opponent() {
         return this == P1 ? P2 : P1;
     }

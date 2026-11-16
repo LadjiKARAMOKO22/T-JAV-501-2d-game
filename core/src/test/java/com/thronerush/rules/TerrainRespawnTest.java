@@ -55,7 +55,7 @@ class TerrainRespawnTest {
                 .parse(assets().resolve("maps/castle.tmx").toFile());
         List<Box> solids = boxes(document, "collisions", "solide");
         List<Box> hazards = boxes(document, "zones", "mort");
-        assertFalse(solids.isEmpty()); assertEquals(2, hazards.size());
+        assertFalse(solids.isEmpty()); assertTrue(hazards.isEmpty()); // fosses du château sans zone de mort
         for (int screen = -3; screen <= 3; screen++) {
             for (PlayerId killer : PlayerId.values()) {
                 float center = Match.screenCenterX(screen);

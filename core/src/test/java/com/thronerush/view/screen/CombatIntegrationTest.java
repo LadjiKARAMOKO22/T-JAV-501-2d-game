@@ -35,7 +35,7 @@ class CombatIntegrationTest {
             assertFalse(victim.isDead()); assertNull(match.getRespawningPlayer());
             assertEquals(1, events.size()); assertEquals(1L, victim.getLifeSequence());
             // Bord de l'écran courant côté trône du tueur, comme au changement d'écran.
-            assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), killer), victim.getX());
+            assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), killer, victim), victim.getX());
         }
     }
 
@@ -76,7 +76,7 @@ class CombatIntegrationTest {
             Knight left = new Knight(100f, 48f, 48f);
             Knight right = new Knight(160f, 48f, 48f, false);
             left.attack(AttackHeight.MID); right.attack(AttackHeight.MID);
-            left.update(AttackHeight.FRAME_DURATION); right.update(AttackHeight.FRAME_DURATION);
+            left.update(Knight.STATS.attackFrameDuration()); right.update(Knight.STATS.attackFrameDuration());
             List<CombatResult> events = new ArrayList<>();
             CombatResolver resolver = new CombatResolver();
             GameScreen.advanceCombat(0.001f, swapped ? right : left, swapped ? left : right,
@@ -131,7 +131,7 @@ class CombatIntegrationTest {
         CombatResolver resolver = new CombatResolver();
         GameScreen.advanceCombat(0f, a, b, resolver, 100f, events::add);
         assertEquals(0f, a.getAttackElapsed()); assertTrue(events.isEmpty());
-        a.update(AttackHeight.FRAME_DURATION); b.update(AttackHeight.FRAME_DURATION);
+        a.update(Knight.STATS.attackFrameDuration()); b.update(Knight.STATS.attackFrameDuration());
         GameScreen.advanceCombat(0.001f, a, b, resolver, 100f, events::add);
         assertEquals(10f, a.getX()); assertEquals(90f, b.getX());
         GameScreen.advanceCombat(0f, a, b, resolver, 100f, events::add);
