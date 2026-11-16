@@ -30,6 +30,7 @@ import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
 import com.thronerush.view.ThroneRushGame;
+import com.thronerush.view.audio.FootstepSounds;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.loader.ArenaLoader;
 import com.thronerush.view.render.ArenaAmbience;
@@ -81,6 +82,8 @@ public class GameScreen implements Screen {
     private CombatResolver combatResolver;
     private float arenaWidth;
     private MatchGameplay gameplay;
+    /** Bruits de pas des deux combattants. */
+    private FootstepSounds footsteps;
 
     public GameScreen(ThroneRushGame game, com.thronerush.config.Arena choice) {
         if (choice == null) {
@@ -117,6 +120,7 @@ public class GameScreen implements Screen {
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
         decor = new DecorEffects(map, choice, overlay.getGoals());
+        footsteps = new FootstepSounds(game.getAudioSettings());
         game.getMusic().playMatch();
     }
 
@@ -137,6 +141,14 @@ public class GameScreen implements Screen {
         MapProperties props = spawn.getProperties();
         Fighter fighter = factory.create(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
         return new FighterView(player, fighter, new SpriteSheetRenderer(character, colour, fighter.getStats()));
+    }
+
+    /** Joue les pas de chaque combattant, placés à gauche ou à droite selon leur position à l'écran. */
+    private void playFootsteps(float delta) {
+        for (FighterView view : fighterViews) {
+            float pan = (view.fighter().getX() - camera.position.x) / (VIEW_WIDTH / 2f);
+            footsteps.update(view.fighter(), delta, pan);
+        }
     }
 
     /** Fabrique d'un personnage concret : la signature commune aux constructeurs de Knight et Spearman. */
@@ -171,6 +183,7 @@ public class GameScreen implements Screen {
             camera.update();
             mapRenderer.setView(camera);
             ambience.update(delta);
+            playFootsteps(delta);
         }
 
         // Match gagné : le temps se fige, la cinématique prend la caméra.
@@ -380,6 +393,7 @@ public class GameScreen implements Screen {
         if (fighterViews != null) {
             for (FighterView view : fighterViews) view.renderer().dispose();
         }
+        if (footsteps != null) footsteps.dispose();
         if (batch != null) batch.dispose();
         if (mapRenderer != null) mapRenderer.dispose();
         if (map != null) map.dispose();

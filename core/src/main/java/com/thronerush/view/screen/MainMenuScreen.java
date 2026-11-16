@@ -18,6 +18,7 @@ public class MainMenuScreen extends MenuScreen {
     protected MenuList createMenu() {
         return new MenuList(fonts.medium(), CENTER_X, 196f, 32f)
                 .add("JOUER", game::chooseMap)
+                .add("PARAMETRES", game::showSettings)
                 .add("CONTROLES", game::showControls)
                 .add("CREDITS", game::showCredits)
                 .add("QUITTER", game::quit);

@@ -20,13 +20,14 @@ public class MusicPlayer {
             "music/theme/Iron_March_of_Kings.mp3",
     };
     private static final String VICTORY_FANFARE =
-            "music/sounds effects/emand_edroff-victory-bell-success-fanfare-576275.mp3";
+            "music/sounds_effects/emand_edroff-victory-bell-success-fanfare-576275.mp3";
 
     private static final float MUSIC_VOLUME = 0.5f;
     private static final float FANFARE_VOLUME = 0.8f;
 
     private enum Mode { NONE, MENU, MATCH, VICTORY }
 
+    private final AudioSettings settings;
     private final Music menu;
     private final Music[] battle;
     private final Music victory;
@@ -38,27 +39,38 @@ public class MusicPlayer {
     /** Le menu a été demandé pendant la fanfare : il démarrera quand elle sera finie. */
     private boolean menuAfterVictory;
 
-    public MusicPlayer() {
+    /** @param settings réglages du joueur ; relus par {@link #applyVolume()} après chaque changement */
+    public MusicPlayer(AudioSettings settings) {
+        this.settings = settings;
         menu = load(MENU_THEME);
         menu.setLooping(true);
-        menu.setVolume(MUSIC_VOLUME);
 
         battle = new Music[BATTLE_THEMES.length];
         for (int i = 0; i < battle.length; i++) {
             battle[i] = load(BATTLE_THEMES[i]);
-            battle[i].setVolume(MUSIC_VOLUME);
             // Pas de boucle : à la fin d'un thème, on passe au suivant.
             battle[i].setOnCompletionListener(finished -> nextBattleTheme());
         }
 
         victory = load(VICTORY_FANFARE);
-        victory.setVolume(FANFARE_VOLUME);
         victory.setOnCompletionListener(finished -> {
             if (menuAfterVictory) {
                 menuAfterVictory = false;
                 switchTo(Mode.MENU, menu);
             }
         });
+        applyVolume();
+    }
+
+    /**
+     * Applique le volume musique des réglages à toutes les pistes, y compris celle en cours :
+     * le changement s'entend tout de suite. Volume final = volume de base de la piste × réglage du joueur.
+     */
+    public void applyVolume() {
+        float level = settings.musicVolume();
+        menu.setVolume(MUSIC_VOLUME * level);
+        for (Music music : battle) music.setVolume(MUSIC_VOLUME * level);
+        victory.setVolume(FANFARE_VOLUME * level);
     }
 
     private static Music load(String path) {

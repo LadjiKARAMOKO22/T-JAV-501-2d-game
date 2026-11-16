@@ -7,6 +7,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.thronerush.config.Arena;
 import com.thronerush.model.PlayerId;
+import com.thronerush.view.audio.AudioSettings;
+import com.thronerush.view.audio.AudioSettingsStore;
 import com.thronerush.view.audio.MusicPlayer;
 import com.thronerush.view.input.KeyBindings;
 import com.thronerush.view.input.KeyBindingsStore;
@@ -16,6 +18,7 @@ import com.thronerush.view.screen.CreditsScreen;
 import com.thronerush.view.screen.GameScreen;
 import com.thronerush.view.screen.MainMenuScreen;
 import com.thronerush.view.screen.MapSelectScreen;
+import com.thronerush.view.screen.SettingsScreen;
 import com.thronerush.view.screen.VictoryScreen;
 import com.thronerush.view.ui.MenuBackground;
 
@@ -28,6 +31,7 @@ import com.thronerush.view.ui.MenuBackground;
  *                 │                                  │                        └─ Retour au menu
  *                 │                                  └─ trône atteint ──► Victoire ─┬─ Rejouer ──► Partie
  *                 │                                                                  └─ Menu principal
+ *                 ├─ Paramètres ─► Retour (volume musique, volume effets, couper le son)
  *                 ├─ Contrôles ──► Retour
  *                 ├─ Crédits ────► Retour
  *                 └─ Quitter
@@ -39,6 +43,8 @@ public class ThroneRushGame extends Game {
     public static final float UI_HEIGHT = 368f;
     /** Fichier de préférences LibGDX où sont sauvegardées les touches. */
     private static final String PREFERENCES_NAME = "thronerush-controls";
+    /** Fichier de préférences LibGDX où sont sauvegardés les réglages du son. */
+    private static final String AUDIO_PREFERENCES_NAME = "thronerush-audio";
 
     private SpriteBatch batch;
     private ShapeRenderer shapes;
@@ -46,6 +52,9 @@ public class ThroneRushGame extends Game {
     private MenuBackground menuBackground;
     /** Musique de fond, partagée par tous les écrans pour ne pas couper entre deux menus. */
     private MusicPlayer music;
+    private AudioSettingsStore audioSettingsStore;
+    /** Unique jeu de réglages du son : lu par la musique et les effets, modifié par l'écran des paramètres. */
+    private AudioSettings audioSettings;
     private KeyBindingsStore keyBindingsStore;
     /** Unique table des touches : lue par les contrôleurs en partie, modifiée par l'écran des contrôles. */
     private KeyBindings keyBindings;
@@ -60,7 +69,9 @@ public class ThroneRushGame extends Game {
         shapes = new ShapeRenderer();
         fonts = new Fonts();
         menuBackground = new MenuBackground();
-        music = new MusicPlayer();
+        audioSettingsStore = new AudioSettingsStore(Gdx.app.getPreferences(AUDIO_PREFERENCES_NAME));
+        audioSettings = audioSettingsStore.load();
+        music = new MusicPlayer(audioSettings);
         keyBindingsStore = new KeyBindingsStore(Gdx.app.getPreferences(PREFERENCES_NAME));
         keyBindings = keyBindingsStore.load();
         setScreen(new MainMenuScreen(this));
@@ -115,6 +126,10 @@ public class ThroneRushGame extends Game {
         changeScreen(new ControlsScreen(this));
     }
 
+    public void showSettings() {
+        changeScreen(new SettingsScreen(this));
+    }
+
     public void showCredits() {
         changeScreen(new CreditsScreen(this));
     }
@@ -145,6 +160,16 @@ public class ThroneRushGame extends Game {
 
     public MusicPlayer getMusic() {
         return music;
+    }
+
+    public AudioSettings getAudioSettings() {
+        return audioSettings;
+    }
+
+    /** Applique les réglages du son tout de suite et les écrit sur le disque. */
+    public void saveAudioSettings() {
+        music.applyVolume();
+        audioSettingsStore.save(audioSettings);
     }
 
     public KeyBindings getKeyBindings() {
