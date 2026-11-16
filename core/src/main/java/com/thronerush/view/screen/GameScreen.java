@@ -30,6 +30,7 @@ import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
 import com.thronerush.view.ThroneRushGame;
+import com.thronerush.view.audio.CombatSounds;
 import com.thronerush.view.audio.FootstepSounds;
 import com.thronerush.view.input.KeyController;
 import com.thronerush.view.loader.ArenaLoader;
@@ -84,6 +85,8 @@ public class GameScreen implements Screen {
     private MatchGameplay gameplay;
     /** Bruits de pas des deux combattants. */
     private FootstepSounds footsteps;
+    /** Bruits d'épée : coups dans le vide, touches et parades. */
+    private CombatSounds combatSounds;
 
     public GameScreen(ThroneRushGame game, com.thronerush.config.Arena choice) {
         if (choice == null) {
@@ -121,6 +124,7 @@ public class GameScreen implements Screen {
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
         decor = new DecorEffects(map, choice, overlay.getGoals());
         footsteps = new FootstepSounds(game.getAudioSettings());
+        combatSounds = new CombatSounds(game.getAudioSettings());
         game.getMusic().playMatch();
     }
 
@@ -143,12 +147,18 @@ public class GameScreen implements Screen {
         return new FighterView(player, fighter, new SpriteSheetRenderer(character, colour, fighter.getStats()));
     }
 
-    /** Joue les pas de chaque combattant, placés à gauche ou à droite selon leur position à l'écran. */
-    private void playFootsteps(float delta) {
+    /** Joue les pas et les débuts d'attaque de chaque combattant, à gauche ou à droite selon sa position. */
+    private void playFighterSounds(float delta) {
         for (FighterView view : fighterViews) {
-            float pan = (view.fighter().getX() - camera.position.x) / (VIEW_WIDTH / 2f);
+            float pan = panOf(view.fighter().getX());
             footsteps.update(view.fighter(), delta, pan);
+            combatSounds.update(view.fighter(), pan);
         }
+    }
+
+    /** @return position stéréo d'une abscisse du monde : -1 au bord gauche de l'écran, 1 au bord droit */
+    private float panOf(float worldX) {
+        return (worldX - camera.position.x) / (VIEW_WIDTH / 2f);
     }
 
     /** Fabrique d'un personnage concret : la signature commune aux constructeurs de Knight et Spearman. */
@@ -176,14 +186,18 @@ public class GameScreen implements Screen {
             // Plafonné pour qu'une image trop longue ne fasse pas traverser un solide.
             float step = Math.min(delta, GameConfig.MAX_FRAME_DELTA);
             advanceCombat(step, knight1, knight2, combatResolver, arenaWidth, gameplay,
-                    result -> Gdx.app.log("Combat", result.toString()));
+                    result -> {
+                        Gdx.app.log("Combat", result.toString());
+                        // L'échange a lieu entre les deux combattants : le son part de leur milieu.
+                        combatSounds.onCombat(result, panOf((knight1.getX() + knight2.getX()) / 2f));
+                    });
             overlay.update(delta, knight1, knight2);
             // Le kill et la transition d'écran peuvent changer la caméra pendant cette mise à jour.
             camera.position.x = overlay.getCameraX();
             camera.update();
             mapRenderer.setView(camera);
             ambience.update(delta);
-            playFootsteps(delta);
+            playFighterSounds(delta);
         }
 
         // Match gagné : le temps se fige, la cinématique prend la caméra.
@@ -394,6 +408,7 @@ public class GameScreen implements Screen {
             for (FighterView view : fighterViews) view.renderer().dispose();
         }
         if (footsteps != null) footsteps.dispose();
+        if (combatSounds != null) combatSounds.dispose();
         if (batch != null) batch.dispose();
         if (mapRenderer != null) mapRenderer.dispose();
         if (map != null) map.dispose();
