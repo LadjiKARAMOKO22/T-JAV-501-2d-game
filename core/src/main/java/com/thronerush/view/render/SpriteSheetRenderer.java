@@ -30,6 +30,9 @@ public class SpriteSheetRenderer implements FighterRenderer {
     /** Mort sans déplacement : son mouvement ne doit pas contredire la position du modèle. */
     private final Texture deathSheet;
     private final Animation<TextureRegion> death;
+    /** Choc de parade : sans déplacement, affiché pendant le blocage décidé par le modèle. */
+    private final Texture hitSheet;
+    private final Animation<TextureRegion> hit;
     private long renderedLife;
 
 
@@ -88,6 +91,9 @@ public class SpriteSheetRenderer implements FighterRenderer {
         deathSheet = new Texture(folder + "_DeathNoMovement.png");
         death = new Animation<>(FRAME_DURATION, TextureRegion.split(deathSheet, FRAME_WIDTH, FRAME_HEIGHT)[0]);
         death.setPlayMode(Animation.PlayMode.NORMAL); // La dernière image reste affichée, sans boucle.
+        hitSheet = new Texture(folder + "_Hit.png");
+        hit = new Animation<>(FRAME_DURATION, TextureRegion.split(hitSheet, FRAME_WIDTH, FRAME_HEIGHT)[0]);
+        hit.setPlayMode(Animation.PlayMode.NORMAL);
         // Même découpage que les animations existantes, au tempo de coup du personnage.
         loadAttack(AttackHeight.HIGH, "_Attack2NoMovement.png", stats.attackFrameDuration());
         loadAttack(AttackHeight.MID, "_AttackNoMovement.png", stats.attackFrameDuration());
@@ -112,6 +118,9 @@ public class SpriteSheetRenderer implements FighterRenderer {
         // L'attaque verrouille les actions : son animation est donc prioritaire.
         if (fighter.isDead()) {
             animation = death;
+        } else if (fighter.isParryBlocked()) {
+            // La parade annule le coup et bloque les commandes : le choc reste affiché jusqu'au déblocage.
+            animation = hit;
         } else if (fighter.isAttacking()) {
             animation = attacks.get(fighter.getAttackHeight());
         } else if (fighter.isRolling()) {
@@ -191,6 +200,7 @@ public class SpriteSheetRenderer implements FighterRenderer {
         jumpSheet.dispose();
         fallSheet.dispose();
         deathSheet.dispose();
+        hitSheet.dispose();
         // Libération des trois nouvelles textures lorsque l'écran de jeu est fermé.
         for (Texture sheet : attackSheets.values()) sheet.dispose();
     }
