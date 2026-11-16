@@ -117,6 +117,7 @@ public class GameScreen implements Screen {
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
         decor = new DecorEffects(map, choice, overlay.getGoals());
+        game.getMusic().playMatch();
     }
 
     /**

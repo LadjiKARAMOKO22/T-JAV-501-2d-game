@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.thronerush.config.Arena;
 import com.thronerush.model.PlayerId;
+import com.thronerush.view.audio.MusicPlayer;
 import com.thronerush.view.input.KeyBindings;
 import com.thronerush.view.input.KeyBindingsStore;
 import com.thronerush.view.loader.Fonts;
@@ -43,6 +44,8 @@ public class ThroneRushGame extends Game {
     private ShapeRenderer shapes;
     private Fonts fonts;
     private MenuBackground menuBackground;
+    /** Musique de fond, partagée par tous les écrans pour ne pas couper entre deux menus. */
+    private MusicPlayer music;
     private KeyBindingsStore keyBindingsStore;
     /** Unique table des touches : lue par les contrôleurs en partie, modifiée par l'écran des contrôles. */
     private KeyBindings keyBindings;
@@ -57,6 +60,7 @@ public class ThroneRushGame extends Game {
         shapes = new ShapeRenderer();
         fonts = new Fonts();
         menuBackground = new MenuBackground();
+        music = new MusicPlayer();
         keyBindingsStore = new KeyBindingsStore(Gdx.app.getPreferences(PREFERENCES_NAME));
         keyBindings = keyBindingsStore.load();
         setScreen(new MainMenuScreen(this));
@@ -139,6 +143,10 @@ public class ThroneRushGame extends Game {
         return menuBackground;
     }
 
+    public MusicPlayer getMusic() {
+        return music;
+    }
+
     public KeyBindings getKeyBindings() {
         return keyBindings;
     }
@@ -156,6 +164,7 @@ public class ThroneRushGame extends Game {
             pendingScreen = null;
         }
         menuBackground.dispose();
+        music.dispose();
         fonts.dispose();
         shapes.dispose();
         batch.dispose();
