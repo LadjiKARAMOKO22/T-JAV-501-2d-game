@@ -158,6 +158,7 @@ public class MatchOverlay {
     public VictoryCinematic getCinematic() {
         if (cinematic == null && match.isOver()) {
             cinematic = new VictoryCinematic(match.getWinner());
+            game.getMusic().playVictory();
         }
         return cinematic;
     }

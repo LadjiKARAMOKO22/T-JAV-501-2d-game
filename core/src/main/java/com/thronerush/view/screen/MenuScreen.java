@@ -75,6 +75,8 @@ public abstract class MenuScreen extends ScreenAdapter {
     public void show() {
         menu = createMenu();
         time = 0f;
+        // Tous les menus partagent le même thème ; il continue d'un menu à l'autre sans repartir.
+        game.getMusic().playMenu();
     }
 
     @Override
