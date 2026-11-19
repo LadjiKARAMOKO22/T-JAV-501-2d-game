@@ -1,7 +1,6 @@
 package com.thronerush.view.screen;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -50,7 +49,7 @@ public abstract class MenuScreen extends ScreenAdapter {
         return false;
     }
 
-    /** Action de la touche Échap ; par défaut, retour au menu principal. */
+    /** Action de la touche Échap ou du bouton B ; par défaut, retour au menu principal. */
     protected void onBack() {
         game.showMainMenu();
     }
@@ -81,10 +80,10 @@ public abstract class MenuScreen extends ScreenAdapter {
     public void render(float delta) {
         time += delta;
         if (!interceptInput()) {
-            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            if (game.getMenuInput().back()) {
                 onBack();
             } else {
-                menu.update(viewport);
+                menu.update(viewport, game.getMenuInput());
             }
         }
 

@@ -7,8 +7,10 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.thronerush.config.Arena;
 import com.thronerush.model.PlayerId;
+import com.thronerush.view.input.Gamepads;
 import com.thronerush.view.input.KeyBindings;
 import com.thronerush.view.input.KeyBindingsStore;
+import com.thronerush.view.input.MenuInput;
 import com.thronerush.view.loader.Fonts;
 import com.thronerush.view.screen.ControlsScreen;
 import com.thronerush.view.screen.CreditsScreen;
@@ -46,6 +48,10 @@ public class ThroneRushGame extends Game {
     private KeyBindingsStore keyBindingsStore;
     /** Unique table des touches : lue par les contrôleurs en partie, modifiée par l'écran des contrôles. */
     private KeyBindings keyBindings;
+    /** Manettes branchées, photographiées une fois par image pour tous les écrans. */
+    private Gamepads gamepads;
+    /** Navigation des menus, au clavier et à la manette. */
+    private MenuInput menuInput;
     /** Écran à afficher au début de la prochaine image. */
     private Screen pendingScreen;
     /** Map du prochain match, choisie dans l'écran de choix de map. */
@@ -59,6 +65,17 @@ public class ThroneRushGame extends Game {
         menuBackground = new MenuBackground();
         keyBindingsStore = new KeyBindingsStore(Gdx.app.getPreferences(PREFERENCES_NAME));
         keyBindings = keyBindingsStore.load();
+        gamepads = new Gamepads();
+        menuInput = new MenuInput(gamepads);
+        // DEBUG-PAD (temporaire)
+        com.badlogic.gdx.controllers.Controllers.addListener(new com.badlogic.gdx.controllers.ControllerAdapter() {
+            @Override public void connected(com.badlogic.gdx.controllers.Controller c) { Gdx.app.log("PAD", "connected " + c.getName()); }
+            @Override public boolean buttonDown(com.badlogic.gdx.controllers.Controller c, int b) { Gdx.app.log("PAD", "button " + b + " A=" + c.getMapping().buttonA); return false; }
+        });
+        for (com.badlogic.gdx.controllers.Controller c : com.badlogic.gdx.controllers.Controllers.getControllers()) {
+            Gdx.app.log("PAD", "at start: " + c.getName() + " connected=" + c.isConnected());
+        }
+        Gdx.app.log("PAD", "count=" + com.badlogic.gdx.controllers.Controllers.getControllers().size);
         setScreen(new MainMenuScreen(this));
     }
 
@@ -71,7 +88,31 @@ public class ThroneRushGame extends Game {
             pendingScreen = null;
             setScreen(next);
         }
+        // Avant l'écran : tous les lecteurs de l'image voient la même photo des manettes.
+        gamepads.update();
+        debugRawPad(); // DEBUG-PAD (temporaire)
         super.render();
+    }
+
+    // DEBUG-PAD (temporaire) : valeurs brutes, sans mapping ni code du jeu.
+    private String debugLastRaw = "";
+    private float debugClock;
+    private void debugRawPad() {
+        debugClock += Gdx.graphics.getDeltaTime();
+        StringBuilder raw = new StringBuilder();
+        for (com.badlogic.gdx.controllers.Controller c : com.badlogic.gdx.controllers.Controllers.getControllers()) {
+            raw.append(c.getName()).append(" buttons=[");
+            for (int b = c.getMinButtonIndex(); b <= c.getMaxButtonIndex(); b++) if (c.getButton(b)) raw.append(b).append(' ');
+            raw.append("] axes=[");
+            for (int a = 0; a < c.getAxisCount(); a++) raw.append(String.format("%.1f ", c.getAxis(a)));
+            raw.append("] ");
+        }
+        String now = raw.toString();
+        if (!now.equals(debugLastRaw) || debugClock > 5f) {
+            Gdx.app.log("RAW", now + (debugClock > 5f ? " (heartbeat)" : ""));
+            debugLastRaw = now;
+            debugClock = 0f;
+        }
     }
 
     /** Demande l'affichage d'un écran au début de la prochaine image. */
@@ -141,6 +182,14 @@ public class ThroneRushGame extends Game {
 
     public KeyBindings getKeyBindings() {
         return keyBindings;
+    }
+
+    public Gamepads getGamepads() {
+        return gamepads;
+    }
+
+    public MenuInput getMenuInput() {
+        return menuInput;
     }
 
     /** Écrit les touches actuelles sur le disque. */

@@ -106,9 +106,9 @@ public class MapSelectScreen extends MenuScreen {
 
     @Override
     public void render(float delta) {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.A)) {
+        if (game.getMenuInput().left()) {
             select(current - 1);
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || Gdx.input.isKeyJustPressed(Input.Keys.D)) {
+        } else if (game.getMenuInput().right()) {
             select(current + 1);
         } else if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             mouse.set(Gdx.input.getX(), Gdx.input.getY());

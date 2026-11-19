@@ -78,7 +78,8 @@ public class ControlsScreen extends MenuScreen {
         }
         int key = capturedKey;
         capturedKey = NO_KEY;
-        if (key == Keys.ESCAPE) {
+        // Les touches ne s'assignent qu'au clavier : B sur la manette annule comme Échap.
+        if (key == Keys.ESCAPE || game.getMenuInput().back()) {
             stopCapture();
         } else if (KeyBindings.isBindable(key)) {
             bindings.bind(capturePlayer, captureAction, key);

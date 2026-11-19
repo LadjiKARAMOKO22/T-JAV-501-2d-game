@@ -13,6 +13,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 import com.thronerush.view.ThroneRushGame;
+import com.thronerush.view.input.MenuInput;
 import com.thronerush.view.loader.Fonts;
 import com.thronerush.view.render.Celebration;
 import com.thronerush.view.ui.Palette;
@@ -46,6 +47,7 @@ public class VictoryCinematic {
     private static final float UI_H = ThroneRushGame.UI_HEIGHT;
 
     private final PlayerId winner;
+    private final MenuInput input;
     private final Color color;
     private final Celebration celebration;
     private final String subtitle;
@@ -56,8 +58,10 @@ public class VictoryCinematic {
     private float startX = Float.NaN;
     private float startY;
 
-    public VictoryCinematic(PlayerId winner) {
+    /** @param input navigation partagée : Entrée, Espace ou A passent la cinématique */
+    public VictoryCinematic(PlayerId winner, MenuInput input) {
         this.winner = winner;
+        this.input = input;
         this.color = new Color(Palette.of(winner));
         this.celebration = new Celebration(UI_W, UI_H, color).interval(0.35f);
         this.subtitle = "JOUEUR " + winner.getNumber() + " PREND LE TRONE";
@@ -82,9 +86,7 @@ public class VictoryCinematic {
         }
         if (time >= FIREWORKS_AT) celebration.fireworks(true).confetti(true);
         celebration.update(delta);
-        boolean skip = Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
-                || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
-                || Gdx.input.isKeyJustPressed(Input.Keys.J);
+        boolean skip = input.confirm() || Gdx.input.isKeyJustPressed(Input.Keys.J);
         if ((time >= SKIP_AT && skip) || time >= AUTO_END) finished = true;
     }
 

@@ -10,12 +10,13 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
+import com.thronerush.view.input.MenuInput;
 
 /**
- * Liste verticale d'entrées de menu, pilotable au clavier et à la souris.
+ * Liste verticale d'entrées de menu, pilotable au clavier, à la manette et à la souris.
  * <ul>
- *   <li>Flèches haut/bas, ou Z/S sur AZERTY : changer d'entrée</li>
- *   <li>Entrée ou Espace : valider</li>
+ *   <li>Flèches haut/bas, Z/S sur AZERTY, croix ou stick : changer d'entrée</li>
+ *   <li>Entrée, Espace ou A : valider</li>
  *   <li>Survol et clic gauche : choisir et valider</li>
  * </ul>
  */
@@ -77,15 +78,15 @@ public class MenuList {
                 size[1] + 2f * HIT_PADDING_Y);
     }
 
-    /** Lit le clavier et la souris. À appeler une fois par image, avant {@link #draw}. */
-    public void update(Viewport viewport) {
+    /** Lit le clavier, les manettes et la souris. À appeler une fois par image, avant {@link #draw}. */
+    public void update(Viewport viewport, MenuInput input) {
         if (entries.isEmpty()) {
             return;
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)) {
+        if (input.up()) {
             selected = (selected - 1 + entries.size()) % entries.size();
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {
+        if (input.down()) {
             selected = (selected + 1) % entries.size();
         }
 
@@ -101,9 +102,7 @@ public class MenuList {
             selected = hovered;
         }
 
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
-                || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_ENTER)
-                || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+        if (input.confirm()) {
             entries.get(selected).action.run();
         } else if (hovered >= 0 && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             selected = hovered;

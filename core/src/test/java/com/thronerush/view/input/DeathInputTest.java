@@ -25,9 +25,9 @@ class DeathInputTest {
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
         try {
-            KeyController[] controllers = {
-                new KeyController(KeyBindings.defaults(), PlayerId.P1),
-                new KeyController(KeyBindings.defaults(), PlayerId.P2)
+            PlayerController[] controllers = {
+                new PlayerController(new KeyboardSource(KeyBindings.defaults(), PlayerId.P1)),
+                new PlayerController(new KeyboardSource(KeyBindings.defaults(), PlayerId.P2))
             };
             for (int index = 0; index < controllers.length; index++) {
                 int attack = index == 0 ? Input.Keys.F : Input.Keys.SPACE;

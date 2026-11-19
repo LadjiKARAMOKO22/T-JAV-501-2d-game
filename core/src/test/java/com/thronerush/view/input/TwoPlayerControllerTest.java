@@ -24,8 +24,8 @@ class TwoPlayerControllerTest {
                 throw new UnsupportedOperationException(method.getName());
             });
         try {
-            KeyController p1 = new KeyController(KeyBindings.defaults(), PlayerId.P1);
-            KeyController p2 = new KeyController(KeyBindings.defaults(), PlayerId.P2);
+            PlayerController p1 = new PlayerController(new KeyboardSource(KeyBindings.defaults(), PlayerId.P1));
+            PlayerController p2 = new PlayerController(new KeyboardSource(KeyBindings.defaults(), PlayerId.P2));
             for (AttackHeight height : AttackHeight.values()) {
                 held.clear(); pressed.clear();
                 Knight first = new Knight(2080f, 48f, 48f);
@@ -111,7 +111,7 @@ class TwoPlayerControllerTest {
     }
 
     /** Exécute uniquement les commandes du contrôleur sur l'instance qui lui est associée. */
-    private void apply(KeyController controller, Knight knight) {
+    private void apply(PlayerController controller, Knight knight) {
         for (Command command : controller.poll()) command.execute(knight);
     }
 }

@@ -25,7 +25,7 @@ class KeyControllerAttackTest {
                 throw new UnsupportedOperationException(method.getName());
             });
         try {
-            KeyController controller = new KeyController(KeyBindings.defaults(), PlayerId.P1);
+            PlayerController controller = new PlayerController(new KeyboardSource(KeyBindings.defaults(), PlayerId.P1));
             for (AttackHeight height : AttackHeight.values()) {
                 held.clear();
                 pressed.clear();

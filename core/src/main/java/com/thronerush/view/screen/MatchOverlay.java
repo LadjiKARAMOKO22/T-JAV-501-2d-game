@@ -4,7 +4,6 @@ import java.util.EnumMap;
 import java.util.Map;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -20,6 +19,7 @@ import com.thronerush.rules.Match;
 import com.thronerush.rules.Referee;
 import com.thronerush.rules.RespawnPolicy;
 import com.thronerush.view.ThroneRushGame;
+import com.thronerush.view.input.MenuInput;
 import com.thronerush.view.ui.Hud;
 import com.thronerush.view.ui.MenuList;
 import com.thronerush.view.ui.Palette;
@@ -90,16 +90,22 @@ public class MatchOverlay {
         }
     }
 
-    /** Échap ouvre ou ferme la pause ; en pause, pilote le menu. À appeler au début de render(). */
+    /**
+     * Échap ou Start ouvre ou ferme la pause ; B la ferme aussi. En pause, pilote le menu.
+     * À appeler au début de render().
+     */
     public void handleInput() {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+        MenuInput input = game.getMenuInput();
+        if (input.pause()) {
             if (paused) {
                 resume();
             } else {
                 pause();
             }
+        } else if (paused && input.back()) {
+            resume();
         } else if (paused) {
-            pauseMenu.update(hudViewport);
+            pauseMenu.update(hudViewport, input);
         }
     }
 
@@ -157,7 +163,7 @@ public class MatchOverlay {
     /** @return la cinématique de victoire en cours, ou null tant que le match n'est pas terminé */
     public VictoryCinematic getCinematic() {
         if (cinematic == null && match.isOver()) {
-            cinematic = new VictoryCinematic(match.getWinner());
+            cinematic = new VictoryCinematic(match.getWinner(), game.getMenuInput());
         }
         return cinematic;
     }

@@ -30,7 +30,10 @@ import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
 import com.thronerush.view.ThroneRushGame;
-import com.thronerush.view.input.KeyController;
+import com.thronerush.view.input.ActionSource;
+import com.thronerush.view.input.GamepadSource;
+import com.thronerush.view.input.KeyboardSource;
+import com.thronerush.view.input.PlayerController;
 import com.thronerush.view.loader.ArenaLoader;
 import com.thronerush.view.render.ArenaAmbience;
 import com.thronerush.view.render.DecorEffects;
@@ -108,15 +111,22 @@ public class GameScreen implements Screen {
         // Personnages fixes en attendant l'écran de choix : J1 chevalier, J2 lancier.
         FighterView view1 = createFighter(PlayerId.P1, "spawn_p1", true, Knight::new, "knight", "colour1");
         knight1 = view1.fighter();
-        knight1Controller = new KeyController(game.getKeyBindings(), PlayerId.P1);
+        knight1Controller = createController(PlayerId.P1);
         FighterView view2 = createFighter(PlayerId.P2, "spawn_p2", false, Spearman::new, "spearman", "colour2");
         knight2 = view2.fighter();
         fighterViews = List.of(view1, view2);
-        knight2Controller = new KeyController(game.getKeyBindings(), PlayerId.P2);
+        knight2Controller = createController(PlayerId.P2);
         overlay = new MatchOverlay(game, map);
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
         decor = new DecorEffects(map, choice, overlay.getGoals());
+    }
+
+    /** Chaque joueur joue au clavier et à sa manette (la 1re pour J1, la 2e pour J2), sans rien choisir. */
+    private Controller createController(PlayerId player) {
+        return new PlayerController(ActionSource.anyOf(
+                new KeyboardSource(game.getKeyBindings(), player),
+                new GamepadSource(game.getGamepads(), player)));
     }
 
     /**
