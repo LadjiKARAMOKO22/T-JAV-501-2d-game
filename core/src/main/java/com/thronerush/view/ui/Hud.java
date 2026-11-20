@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.thronerush.config.GameConfig;
 import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
+import com.thronerush.rules.RoundSeries;
 import com.thronerush.view.loader.Fonts;
 
 /**
@@ -15,8 +16,9 @@ import com.thronerush.view.loader.Fonts;
  * <ul>
  *   <li>indicateur des 7 écrans en haut, l'écran courant rempli de la couleur du prioritaire ;</li>
  *   <li>flèche « GO » clignotante, de la couleur du prioritaire, vers son trône ;</li>
+ *   <li>cases de score de la série à côté de « J1 » et « J2 », remplies par manche gagnée ;</li>
  *   <li>compte à rebours de réapparition ;</li>
- *   <li>texte « FIGHT ! » pendant la première seconde.</li>
+ *   <li>texte « MANCHE N » puis « FIGHT ! » pendant la première seconde.</li>
  * </ul>
  * Coordonnées dans un repère fixe de {@code width} x {@code height} (le viewport du HUD).
  */
@@ -37,6 +39,12 @@ public class Hud {
     private static final float BLINK_PERIOD = 0.8f;
     private static final float BLINK_VISIBLE = 0.55f;
 
+    /** Cases de score : une par manche à gagner, à côté du nom du joueur. */
+    private static final float PIP_SIZE = 6f;
+    private static final float PIP_GAP = 3f;
+    /** Largeur réservée au texte « J1 » ou « J2 » à côté de l'indicateur. */
+    private static final float LABEL_WIDTH = 16f;
+
     /** Durée du fondu de sortie du texte « FIGHT ». */
     private static final float FIGHT_FADE = 0.25f;
 
@@ -54,9 +62,10 @@ public class Hud {
     /**
      * Dessine le HUD. Le batch et le ShapeRenderer doivent être fermés et déjà projetés dans le repère du HUD.
      *
-     * @param fightTime temps écoulé depuis le début du match, pour le texte « FIGHT »
+     * @param match manche en cours
+     * @param series score de la série, pour les cases de score et le numéro de manche
      */
-    public void draw(SpriteBatch batch, ShapeRenderer shapes, Match match, float fightTime) {
+    public void draw(SpriteBatch batch, ShapeRenderer shapes, Match match, RoundSeries series) {
         PlayerId priority = match.getPriority();
         // La phase neutre ne désigne aucun joueur : case centrale neutre et aucune flèche GO.
         Color priorityColor = priority == null ? Palette.TEXT_DIM : Palette.of(priority);
@@ -66,6 +75,9 @@ public class Hud {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         drawScreenIndicator(shapes, match.getCurrentScreen(), priorityColor);
+        if (series.getRounds() > 1) {
+            drawRoundPips(shapes, series);
+        }
         if (arrowVisible) {
             drawArrow(shapes, priority.getGoalDirection(), priorityColor);
         }
@@ -77,7 +89,7 @@ public class Hud {
             drawArrowLabel(batch, priority);
         }
         drawRespawn(batch, match);
-        drawFight(batch, fightTime);
+        drawFight(batch, match.getElapsed(), series);
         batch.end();
     }
 
@@ -113,12 +125,38 @@ public class Hud {
         shapes.rect(left + indicatorWidth() + BOX_GAP, bottom - 2f, THRONE_WIDTH, throneHeight);
     }
 
+    /** Écart entre l'indicateur et le texte « J1 » ou « J2 ». */
+    private static float labelGap() {
+        return BOX_GAP + THRONE_WIDTH + 6f;
+    }
+
     private void drawIndicatorLabels(SpriteBatch batch) {
         float textTop = indicatorBottom() + BOX_HEIGHT;
-        float gap = BOX_GAP + THRONE_WIDTH + 6f;
-        UiText.drawRight(batch, fonts.small(), "J2", Palette.of(PlayerId.P2), indicatorLeft() - gap, textTop);
+        UiText.drawRight(batch, fonts.small(), "J2", Palette.of(PlayerId.P2), indicatorLeft() - labelGap(), textTop);
         UiText.drawLeft(batch, fonts.small(), "J1", Palette.of(PlayerId.P1),
-                indicatorLeft() + indicatorWidth() + gap, textTop);
+                indicatorLeft() + indicatorWidth() + labelGap(), textTop);
+    }
+
+    /**
+     * Une case par manche à gagner, au-delà du nom de chaque joueur, côté de son trône.
+     * Les cases se remplissent depuis le nom vers l'extérieur.
+     */
+    private void drawRoundPips(ShapeRenderer shapes, RoundSeries series) {
+        float bottom = indicatorBottom() + (BOX_HEIGHT - PIP_SIZE) / 2f;
+        float p1Start = indicatorLeft() + indicatorWidth() + labelGap() + LABEL_WIDTH + PIP_GAP * 2f;
+        float p2Start = indicatorLeft() - labelGap() - LABEL_WIDTH - PIP_GAP * 2f - PIP_SIZE;
+        for (int i = 0; i < series.winsNeeded(); i++) {
+            float step = i * (PIP_SIZE + PIP_GAP);
+            drawPip(shapes, p1Start + step, bottom, PlayerId.P1, i < series.getWins(PlayerId.P1));
+            drawPip(shapes, p2Start - step, bottom, PlayerId.P2, i < series.getWins(PlayerId.P2));
+        }
+    }
+
+    private void drawPip(ShapeRenderer shapes, float x, float y, PlayerId player, boolean won) {
+        shapes.setColor(Palette.TEXT_DIM);
+        shapes.rect(x, y, PIP_SIZE, PIP_SIZE);
+        shapes.setColor(won ? Palette.of(player) : Palette.SCREEN_EMPTY);
+        shapes.rect(x + BORDER, y + BORDER, PIP_SIZE - 2 * BORDER, PIP_SIZE - 2 * BORDER);
     }
 
     /** Position verticale du centre de la flèche GO. */
@@ -168,7 +206,7 @@ public class Hud {
                 indicatorBottom() - 8f);
     }
 
-    private void drawFight(SpriteBatch batch, float fightTime) {
+    private void drawFight(SpriteBatch batch, float fightTime, RoundSeries series) {
         float duration = GameConfig.FIGHT_BANNER_DURATION;
         if (fightTime >= duration) {
             return;
@@ -177,5 +215,10 @@ public class Hud {
         tmp.set(Palette.HIGHLIGHT).a = alpha;
         float textTop = height / 2f + fonts.title().getCapHeight() / 2f;
         UiText.drawCentered(batch, fonts.title(), "FIGHT !", tmp, width / 2f, textTop);
+        if (series.getRounds() > 1) {
+            tmp.set(Palette.TEXT).a = alpha;
+            UiText.drawCentered(batch, fonts.medium(), "MANCHE " + series.getCurrentRound(), tmp,
+                    width / 2f, textTop + 28f);
+        }
     }
 }

@@ -17,19 +17,21 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.thronerush.config.Arena;
+import com.thronerush.rules.MatchSetup;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.render.ArenaAmbience;
 import com.thronerush.view.ui.MenuList;
 import com.thronerush.view.ui.Palette;
+import com.thronerush.view.ui.UiFrame;
 import com.thronerush.view.ui.UiText;
 
 /**
- * Choix de la map avant le match : aperçu animé de la vraie map (avec son ambiance) dans un cadre,
+ * Étape 3 de l'avant-match : aperçu animé de la vraie map (avec son ambiance) dans un cadre,
  * flèches pour passer d'une map à l'autre, puis Jouer ou Retour.
  * <ul>
  *   <li>Gauche/Droite, ou Q/D sur AZERTY, ou clic sur les flèches : changer de map</li>
- *   <li>Entrée, Espace, ou clic sur l'aperçu : jouer</li>
- *   <li>Échap : retour au menu principal</li>
+ *   <li>Entrée, Espace, ou clic sur l'aperçu : lancer le match</li>
+ *   <li>Échap : retour au choix des classes</li>
  * </ul>
  */
 public class MapSelectScreen extends MenuScreen {
@@ -46,8 +48,7 @@ public class MapSelectScreen extends MenuScreen {
     private static final float SWITCH_FADE = 0.35f;
 
     private static final String[] DIFFICULTY = {"FACILE", "MOYEN", "DIFFICILE"};
-    private static final Color[] DIFFICULTY_COLOR = {
-            Color.valueOf("7bd88f"), Color.valueOf("f2c14e"), Color.valueOf("e8604c")};
+    private static final Color[] DIFFICULTY_COLOR = {Palette.POSITIVE, Color.valueOf("f2c14e"), Palette.NEGATIVE};
 
     private final TiledMap[] maps = new TiledMap[ARENAS.length];
     private final float[] mapWidths = new float[ARENAS.length];
@@ -58,6 +59,7 @@ public class MapSelectScreen extends MenuScreen {
     private final Rectangle previewBox = new Rectangle(PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H);
     private final Vector2 mouse = new Vector2();
 
+    private final MatchSetup setup;
     private OrthogonalTiledMapRenderer mapRenderer;
     private int current;
     private float panTime;
@@ -67,8 +69,9 @@ public class MapSelectScreen extends MenuScreen {
 
     public MapSelectScreen(ThroneRushGame game) {
         super(game, "CHOIX DE LA MAP");
+        this.setup = game.getSetup();
         // On repart sur la dernière map jouée, pratique pour enchaîner les parties.
-        current = game.getArena().ordinal();
+        current = setup.getArena().ordinal();
     }
 
     @Override
@@ -88,11 +91,27 @@ public class MapSelectScreen extends MenuScreen {
     protected MenuList createMenu() {
         return new MenuList(fonts.medium(), CENTER_X, 48f, 18f)
                 .add("JOUER", this::play)
-                .add("RETOUR", game::showMainMenu);
+                .add("RETOUR", game::chooseFighters);
+    }
+
+    @Override
+    protected void onBack() {
+        game.chooseFighters();
+    }
+
+    @Override
+    protected BitmapFont titleFont() {
+        return fonts.medium();
+    }
+
+    @Override
+    protected float titleTop() {
+        return HEIGHT - 8f;
     }
 
     private void play() {
-        game.startMatch(ARENAS[current]);
+        setup.setArena(ARENAS[current]);
+        game.startMatch();
     }
 
     private void select(int index) {
@@ -121,16 +140,6 @@ public class MapSelectScreen extends MenuScreen {
     }
 
     @Override
-    protected BitmapFont titleFont() {
-        return fonts.medium();
-    }
-
-    @Override
-    protected float titleTop() {
-        return HEIGHT - 8f;
-    }
-
-    @Override
     protected void drawUnderlay(float delta) {
         panTime += delta;
         sinceSwitch += delta;
@@ -145,18 +154,13 @@ public class MapSelectScreen extends MenuScreen {
         drawDots(shapes, ambience.accent());
     }
 
-    /** Ombre portée, liseré à la couleur de la map, puis fond sombre. */
+    /** Cadre de l'aperçu, liseré à la couleur de la map. */
     private void drawFrame(ShapeRenderer shapes, Color accent) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.setProjectionMatrix(viewport.getCamera().combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(0f, 0f, 0f, 0.55f);
-        shapes.rect(PREVIEW_X - 2f, PREVIEW_Y - 8f, PREVIEW_W + 10f, PREVIEW_H + 6f);
-        shapes.setColor(accent);
-        shapes.rect(PREVIEW_X - 3f, PREVIEW_Y - 3f, PREVIEW_W + 6f, PREVIEW_H + 6f);
-        shapes.setColor(0.03f, 0.02f, 0.04f, 1f);
-        shapes.rect(PREVIEW_X - 1f, PREVIEW_Y - 1f, PREVIEW_W + 2f, PREVIEW_H + 2f);
+        UiFrame.draw(shapes, PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H, accent);
         shapes.end();
     }
 

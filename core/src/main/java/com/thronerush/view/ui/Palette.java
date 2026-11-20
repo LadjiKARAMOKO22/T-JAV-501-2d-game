@@ -14,6 +14,10 @@ public final class Palette {
     public static final Color TEXT_DIM = Color.valueOf("a8968a");
     public static final Color HIGHLIGHT = Color.valueOf("ffd76a");
     public static final Color TITLE = Color.valueOf("f2b33d");
+    /** Point fort d'une classe, map facile. */
+    public static final Color POSITIVE = Color.valueOf("7bd88f");
+    /** Point faible d'une classe, map difficile. */
+    public static final Color NEGATIVE = Color.valueOf("e8604c");
 
     /** Voile sombre posé sur le jeu en pause et sur le fond des menus. */
     public static final Color OVERLAY = new Color(0.05f, 0.02f, 0.03f, 0.65f);

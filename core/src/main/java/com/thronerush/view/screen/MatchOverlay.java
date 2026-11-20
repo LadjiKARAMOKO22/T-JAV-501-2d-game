@@ -19,6 +19,7 @@ import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
 import com.thronerush.rules.Referee;
 import com.thronerush.rules.RespawnPolicy;
+import com.thronerush.rules.RoundSeries;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.ui.Hud;
 import com.thronerush.view.ui.MenuList;
@@ -27,11 +28,11 @@ import com.thronerush.view.ui.UiText;
 
 /**
  * Tout ce qui se superpose à la partie, regroupé hors de {@link GameScreen} :
- * état du match ({@link Match}), HUD, menu de pause (Échap) et passage à l'écran de victoire.
+ * état de la manche ({@link Match}), HUD, menu de pause (Échap), puis manche suivante ou écran de victoire.
  *
  * <p>Utilisation dans {@code GameScreen} :
  * <pre>
- * show()   : overlay = new MatchOverlay(game, map);
+ * show()   : overlay = new MatchOverlay(game, map, series);
  * render() : overlay.handleInput();
  *            if (!overlay.isPaused()) { ...mise à jour des chevaliers...; overlay.update(delta, knight1, knight2); }
  *            camera.position.x = overlay.getCameraX();
@@ -44,6 +45,8 @@ import com.thronerush.view.ui.UiText;
 public class MatchOverlay {
     private final ThroneRushGame game;
     private final Match match;
+    /** Score de la série, mis à jour quand cette manche se termine. */
+    private final RoundSeries series;
     /** Zones « victoire » de la map, indexées par le joueur qui gagne en y entrant. */
     private final Map<PlayerId, Rectangle> goals = new EnumMap<>(PlayerId.class);
     /** Chutes, caméra et réapparitions (voir {@link Referee}). */
@@ -54,13 +57,17 @@ public class MatchOverlay {
     private boolean paused;
     /** Temps passé dans le menu de pause, pour le clignotement de la sélection. */
     private float pauseTime;
-    private boolean victoryRequested;
-    /** Cinématique jouée dans l'arène entre le trône atteint et l'écran de victoire. */
+    private boolean nextScreenRequested;
+    /** Cinématique jouée dans l'arène entre le trône atteint et la manche suivante ou l'écran de victoire. */
     private VictoryCinematic cinematic;
 
-    /** @param map la map de la partie, pour lire les zones « victoire » du calque « zones » */
-    public MatchOverlay(ThroneRushGame game, TiledMap map) {
+    /**
+     * @param map la map de la partie, pour lire les zones « victoire » du calque « zones »
+     * @param series score de la série en cours
+     */
+    public MatchOverlay(ThroneRushGame game, TiledMap map, RoundSeries series) {
         this.game = game;
+        this.series = series;
         // Le premier kill attribuera la priorité ; la caméra commence donc au duel central.
         this.match = new Match();
         loadGoals(map);
@@ -124,9 +131,20 @@ public class MatchOverlay {
         PlayerId priority = match.getPriority();
         if (priority == null) return;
         Fighter priorityKnight = priority.select(knight1, knight2);
-        if (priorityKnight != null && hasReachedGoal(priority, priorityKnight)) {
-            match.reachGoal(priority);
+        if (priorityKnight != null && hasReachedGoal(priority, priorityKnight) && match.reachGoal(priority)) {
+            endRound(priority);
         }
+    }
+
+    /** Compte la manche au gagnant et lance sa cinématique. */
+    private void endRound(PlayerId winner) {
+        int round = series.getCurrentRound();
+        series.recordWin(winner);
+        String subtitle = series.isOver()
+                ? "JOUEUR " + winner.getNumber() + " PREND LE TRONE"
+                : "MANCHE " + round + " POUR JOUEUR " + winner.getNumber();
+        cinematic = new VictoryCinematic(winner, subtitle);
+        game.getMusic().playVictory();
     }
 
     /** Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse. */
@@ -154,12 +172,8 @@ public class MatchOverlay {
         return java.util.Collections.unmodifiableMap(goals);
     }
 
-    /** @return la cinématique de victoire en cours, ou null tant que le match n'est pas terminé */
+    /** @return la cinématique de victoire en cours, ou null tant que la manche n'est pas terminée */
     public VictoryCinematic getCinematic() {
-        if (cinematic == null && match.isOver()) {
-            cinematic = new VictoryCinematic(match.getWinner());
-            game.getMusic().playVictory();
-        }
         return cinematic;
     }
 
@@ -173,17 +187,17 @@ public class MatchOverlay {
         hudViewport.apply();
         batch.setProjectionMatrix(hudViewport.getCamera().combined);
         shapes.setProjectionMatrix(hudViewport.getCamera().combined);
-        VictoryCinematic victory = getCinematic();
-        if (victory != null) {
-            // Le HUD s'efface : place à la cinématique, puis à l'écran de victoire.
-            victory.drawUi(batch, shapes, game.getFonts());
-            if (victory.isFinished() && !victoryRequested) {
-                victoryRequested = true;
-                game.showVictory(match.getWinner());
+        if (cinematic != null) {
+            // Le HUD s'efface : place à la cinématique, puis à la manche suivante ou à l'écran de victoire.
+            cinematic.drawUi(batch, shapes, game.getFonts());
+            if (cinematic.isFinished() && !nextScreenRequested) {
+                nextScreenRequested = true;
+                if (series.isOver()) game.showVictory(series);
+                else game.playNextRound();
             }
             return;
         }
-        hud.draw(batch, shapes, match, match.getElapsed());
+        hud.draw(batch, shapes, match, series);
         if (paused) {
             drawPauseMenu(batch, shapes);
         }

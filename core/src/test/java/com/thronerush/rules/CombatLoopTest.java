@@ -1,14 +1,13 @@
-package com.thronerush.view.screen;
+package com.thronerush.rules;
 
 import java.util.ArrayList;
 import java.util.List;
 import com.thronerush.model.*;
-import com.thronerush.rules.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Vérifie la coordination réellement appelée par GameScreen, sans démarrer OpenGL. */
-class CombatIntegrationTest {
+/** Vérifie la boucle de combat réellement appelée par GameScreen, sans démarrer OpenGL. */
+class CombatLoopTest {
     /** Le chemin réellement utilisé en partie transforme HIT en mort et synchronise le délai au sous-pas. */
     @Test void liveMatchKillsRespawnsAndFreezesDuringPauseForBothPlayers() {
         for (PlayerId killer : PlayerId.values()) {
@@ -19,19 +18,19 @@ class CombatIntegrationTest {
             Knight victim = killer == PlayerId.P1 ? second : first;
             MatchGameplay gameplay = new MatchGameplay(match, first, second,
                     List.of(new Box(0f, 0f, 4480f, 48f)), List.of(), 4480f);
-            CombatResolver resolver = new CombatResolver();
             List<CombatResult> events = new ArrayList<>();
+            CombatLoop loop = new CombatLoop(first, second, new CombatResolver(), 4480f, gameplay, events::add);
             attacker.attack(AttackHeight.MID);
-            GameScreen.advanceCombat(0.1f, first, second, resolver, 4480f, gameplay, events::add);
+            loop.advance(0.1f);
             assertTrue(victim.isDead()); assertEquals(killer, match.getPriority());
             assertEquals(1, events.size());
             assertTrue(match.getRespawnRemaining() > 0.97f);
             float countdown = match.getRespawnRemaining();
             float deathTime = victim.getDeathElapsed();
-            GameScreen.advanceCombat(0f, first, second, resolver, 4480f, gameplay, events::add);
+            loop.advance(0f);
             assertEquals(countdown, match.getRespawnRemaining());
             assertEquals(deathTime, victim.getDeathElapsed());
-            GameScreen.advanceCombat(1.1f, first, second, resolver, 4480f, gameplay, events::add);
+            loop.advance(1.1f);
             assertFalse(victim.isDead()); assertNull(match.getRespawningPlayer());
             assertEquals(1, events.size()); assertEquals(1L, victim.getLifeSequence());
             // Bord de l'écran courant côté trône du tueur, comme au changement d'écran.
@@ -48,7 +47,7 @@ class CombatIntegrationTest {
                 List.of(new Box(0f, 0f, 4480f, 48f)), List.of(), 4480f);
         first.attack(AttackHeight.MID); second.attack(AttackHeight.MID);
         List<CombatResult> events = new ArrayList<>();
-        GameScreen.advanceCombat(0.1f, first, second, new CombatResolver(), 4480f, gameplay, events::add);
+        new CombatLoop(first, second, new CombatResolver(), 4480f, gameplay, events::add).advance(0.1f);
         assertEquals(1, events.size()); assertEquals(CombatResult.Type.PARRY, events.get(0).type());
         assertNull(match.getPriority()); assertNull(match.getRespawningPlayer());
         assertFalse(first.isDead()); assertFalse(second.isDead());
@@ -61,7 +60,7 @@ class CombatIntegrationTest {
         Knight b = new Knight(130f, 48f, 48f);
         a.attack(AttackHeight.MID);
         List<CombatResult> events = new ArrayList<>();
-        GameScreen.advanceCombat(1f, a, b, new CombatResolver(), 1000f, events::add);
+        new CombatLoop(a, b, new CombatResolver(), 1000f, events::add).advance(1f);
         assertEquals(1, events.size());
         assertEquals(CombatResult.Type.HIT, events.get(0).type());
         assertFalse(a.isAttacking());
@@ -79,8 +78,8 @@ class CombatIntegrationTest {
             left.update(Knight.STATS.attackFrameDuration()); right.update(Knight.STATS.attackFrameDuration());
             List<CombatResult> events = new ArrayList<>();
             CombatResolver resolver = new CombatResolver();
-            GameScreen.advanceCombat(0.001f, swapped ? right : left, swapped ? left : right,
-                    resolver, 1000f, events::add);
+            new CombatLoop(swapped ? right : left, swapped ? left : right, resolver, 1000f, events::add)
+                    .advance(0.001f);
             assertEquals(1, events.size());
             assertEquals(CombatResult.Type.PARRY, events.get(0).type());
             assertEquals(76f, left.getX()); assertEquals(184f, right.getX());
@@ -112,8 +111,8 @@ class CombatIntegrationTest {
                 Knight target = new Knight(mirrored ? 100f : 130f, 48f, 48f);
                 attacker.attack(height);
                 List<CombatResult> events = new ArrayList<>();
-                GameScreen.advanceCombat(0.8f, mirrored ? target : attacker, mirrored ? attacker : target,
-                        new CombatResolver(), 1000f, events::add);
+                new CombatLoop(mirrored ? target : attacker, mirrored ? attacker : target,
+                        new CombatResolver(), 1000f, events::add).advance(0.8f);
                 assertEquals(1, events.size());
                 assertEquals(CombatResult.Type.HIT, events.get(0).type());
                 assertEquals(mirrored ? PlayerId.P2 : PlayerId.P1, events.get(0).attacker());
@@ -128,15 +127,15 @@ class CombatIntegrationTest {
         Knight b = new Knight(75f, 48f, 48f, false);
         a.attack(AttackHeight.MID); b.attack(AttackHeight.MID);
         List<CombatResult> events = new ArrayList<>();
-        CombatResolver resolver = new CombatResolver();
-        GameScreen.advanceCombat(0f, a, b, resolver, 100f, events::add);
+        CombatLoop loop = new CombatLoop(a, b, new CombatResolver(), 100f, events::add);
+        loop.advance(0f);
         assertEquals(0f, a.getAttackElapsed()); assertTrue(events.isEmpty());
         a.update(Knight.STATS.attackFrameDuration()); b.update(Knight.STATS.attackFrameDuration());
-        GameScreen.advanceCombat(0.001f, a, b, resolver, 100f, events::add);
+        loop.advance(0.001f);
         assertEquals(10f, a.getX()); assertEquals(90f, b.getX());
-        GameScreen.advanceCombat(0f, a, b, resolver, 100f, events::add);
+        loop.advance(0f);
         assertTrue(a.isParryBlocked()); assertEquals(1, events.size());
-        GameScreen.advanceCombat(0.31f, a, b, resolver, 100f, events::add);
+        loop.advance(0.31f);
         assertFalse(a.isParryBlocked()); assertFalse(b.isParryBlocked());
         assertEquals(1, events.size());
         // Chaque chevalier reste présent et peut à nouveau attaquer ou rouler.
