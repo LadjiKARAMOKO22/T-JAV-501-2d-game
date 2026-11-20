@@ -1,16 +1,16 @@
 package com.thronerush.model;
 
-import java.util.List;
-
 import com.thronerush.config.GameConfig;
 
 /**
  * État, physique, collisions et cycle de vie communs à tous les combattants, écrits une seule fois.
- * Une sous-classe ne fournit que ses {@link FighterStats} et, au besoin, redéfinit
- * {@link #computeAttackHitbox}. Toutes les autres méthodes sont {@code final} : chaque combattant
- * suit exactement la même physique et les mêmes règles d'action. Java pur, sans LibGDX.
+ * Ce qui distingue un chevalier d'un lancier tient entièrement dans ses {@link FighterStats} :
+ * chaque combattant suit exactement la même physique et les mêmes règles d'action. Java pur, sans LibGDX.
+ *
+ * <p>Visible seulement dans le paquet : le jeu crée un combattant par {@link FighterClass#create}
+ * et ne connaît que l'interface {@link Fighter}.
  */
-public abstract class AbstractFighter implements Fighter {
+final class StandardFighter implements Fighter {
     /** Vitesses et boîtes de ce personnage. */
     private final FighterStats stats;
     /** Décor contre lequel le combattant se cogne et sur lequel il se pose. */
@@ -47,7 +47,7 @@ public abstract class AbstractFighter implements Fighter {
      * @param arena décor de la partie
      * @param stats caractéristiques du personnage
      */
-    protected AbstractFighter(float x, float y, boolean facingRight, Arena arena, FighterStats stats) {
+    StandardFighter(float x, float y, boolean facingRight, Arena arena, FighterStats stats) {
         if (arena == null) throw new IllegalArgumentException("arène obligatoire");
         if (stats == null) throw new IllegalArgumentException("caractéristiques obligatoires");
         this.x = x;
@@ -58,7 +58,7 @@ public abstract class AbstractFighter implements Fighter {
     }
 
     @Override
-    public final FighterStats getStats() {
+    public FighterStats getStats() {
         return stats;
     }
 
@@ -67,25 +67,25 @@ public abstract class AbstractFighter implements Fighter {
      * il ne peut ni attaquer ni être touché, et clignote.
      */
     @Override
-    public final void protect() {
+    public void protect() {
         protectionTimer = GameConfig.RESPAWN_PROTECTION;
     }
 
     /** @return true pendant la protection de réapparition : il ne peut ni attaquer ni être touché */
     @Override
-    public final boolean isProtected() {
+    public boolean isProtected() {
         return protectionTimer > 0f;
     }
 
     /** @return secondes de protection restantes, 0 si vulnérable (sert aussi au clignotement) */
     @Override
-    public final float getProtectionRemaining() {
+    public float getProtectionRemaining() {
         return protectionTimer;
     }
 
     /** @return true si le corps touche une zone mortelle de l'arène (fond d'un trou) */
     @Override
-    public final boolean isInDeathZone() {
+    public boolean isInDeathZone() {
         return arena.isDeadly(body());
     }
 
@@ -96,7 +96,7 @@ public abstract class AbstractFighter implements Fighter {
      * @throws IllegalArgumentException si la direction n'est pas -1, 0 ou 1
      */
     @Override
-    public final void move(int direction) {
+    public void move(int direction) {
         if (direction < -1 || direction > 1) {
             throw new IllegalArgumentException("direction doit valoir -1, 0 ou 1 : " + direction);
         }
@@ -115,7 +115,7 @@ public abstract class AbstractFighter implements Fighter {
      * Une plateforme ne porte que si les pieds sont au-dessus de son dessus (pas en la traversant).
      */
     @Override
-    public final boolean isOnGround() {
+    public boolean isOnGround() {
         Box probe = new Box(x - bodyHalfWidth(), y - 1f, 2f * bodyHalfWidth(), 1f);
         for (Box solid : arena.getSolids()) {
             if (solid.overlaps(probe)) return true;
@@ -127,37 +127,37 @@ public abstract class AbstractFighter implements Fighter {
     }
 
     @Override
-    public final void jump() {
+    public void jump() {
         // Une attaque doit terminer son retour avant qu'un nouveau saut puisse démarrer.
         if (dead || isParryBlocked() || isAttacking() || isRolling() || !isOnGround()) return;
         velocityY = stats.jumpSpeed();
     }
 
     @Override
-    public final boolean isRising() {
+    public boolean isRising() {
         return velocityY > 0;
     }
 
     @Override
-    public final boolean isFalling() {
+    public boolean isFalling() {
         return velocityY < 0;
     }
 
     @Override
-    public final void roll() {
+    public void roll() {
         // Une roulade ne peut pas annuler une attaque en cours, ni être relancée pendant une autre.
         if (dead || isParryBlocked() || isAttacking() || isRolling() || !isOnGround()) return;
         rollTimer = stats.rollDuration();
     }
 
     @Override
-    public final boolean isRolling() {
+    public boolean isRolling() {
         return rollTimer > 0;
     }
 
     /** @param down true pour s'accroupir, false pour se redresser */
     @Override
-    public final void crouch(boolean down) {
+    public void crouch(boolean down) {
         // La posture reste fixe pendant le coup ; S sera relu à sa fin.
         if (dead || isAttacking() || isParryBlocked()) return;
         if (!isOnGround()) return; // ne peut pas s'accroupir en l'air
@@ -171,7 +171,7 @@ public abstract class AbstractFighter implements Fighter {
      * @param height hauteur ; LOW adopte la posture basse, les autres la posture debout
      */
     @Override
-    public final void attack(AttackHeight height) {
+    public void attack(AttackHeight height) {
         if (height == null) throw new IllegalArgumentException("hauteur d'attaque obligatoire");
         if (dead || isParryBlocked() || isProtected() || isAttacking() || isAttackCoolingDown()
                 || isRolling() || !isOnGround() || isRising()) return;
@@ -184,24 +184,25 @@ public abstract class AbstractFighter implements Fighter {
 
     /** @return true pendant les trois phases, y compris le retour. */
     @Override
-    public final boolean isAttacking() {
+    public boolean isAttacking() {
         return attackHeight != null;
     }
 
     /** @return hauteur en cours, ou null hors attaque. */
     @Override
-    public final AttackHeight getAttackHeight() {
+    public AttackHeight getAttackHeight() {
         return attackHeight;
     }
 
     /** @return secondes écoulées, figées si la boucle de jeu est en pause. */
     @Override
-    public final float getAttackElapsed() {
+    public float getAttackElapsed() {
         return attackElapsed;
     }
 
     /** @return phase calculée avec le tempo du personnage, ou NONE hors attaque. */
-    public final AttackPhase getAttackPhase() {
+    @Override
+    public AttackPhase getAttackPhase() {
         return isAttacking() ? attackHeight.phaseAt(attackElapsed, stats.attackFrameDuration()) : AttackPhase.NONE;
     }
 
@@ -212,7 +213,7 @@ public abstract class AbstractFighter implements Fighter {
      * @param delta durée de l'image en secondes ; GameScreen la plafonne pour éviter de traverser un solide
      */
     @Override
-    public final void update(float delta) {
+    public void update(float delta) {
         if (dead) {
             deathElapsed += delta;
             return; // Le cadavre ne conserve ni déplacement ni lame dangereuse.
@@ -316,41 +317,29 @@ public abstract class AbstractFighter implements Fighter {
      * @return corps bas en roulade/accroupissement, corps debout sinon, y compris pendant un saut
      */
     @Override
-    public final Box getHurtbox() {
+    public Box getHurtbox() {
         Box local = isRolling() || crouching ? stats.loweredBox() : stats.standingBox();
         return local.at(x, y, facingRight);
     }
 
-    /** @return zone de lame uniquement pendant une phase active, ou null si elle n'est pas dangereuse. */
-    @Override
-    public final Box getAttackHitbox() {
-        return getAttackPhase() == AttackPhase.ACTIVE ? computeAttackHitbox(attackHeight) : null;
-    }
-
     /**
-     * Point d'extension : boîte de lame pendant la phase active, dans le monde.
-     * Par défaut, reprend la boîte de {@link FighterStats#attackFrames()} de l'image courante.
-     * Le calcul d'indice est celui des animations LibGDX : partie entière du temps / durée d'image.
-     * Une image hors de la fenêtre active (arrondi à une frontière) reprend la boîte la plus proche.
-     * @param height hauteur du coup en cours, jamais null
-     * @return boîte de lame dans le monde, jamais null
+     * Une seule boîte pour toute la phase active : la lame de la hauteur en cours, à la portée du personnage.
+     * @return zone de lame dans le monde pendant la phase active, ou null si elle n'est pas dangereuse
      */
-    protected Box computeAttackHitbox(AttackHeight height) {
-        List<Box> frames = stats.attackFrames().get(height);
-        int frame = (int) (attackElapsed / stats.attackFrameDuration()) - height.getPreparationFrames();
-        Box local = frames.get(Math.max(0, Math.min(frame, frames.size() - 1)));
-        return local.at(x, y, facingRight);
+    @Override
+    public Box getAttackHitbox() {
+        return getAttackPhase() == AttackPhase.ACTIVE ? stats.blade(attackHeight).at(x, y, facingRight) : null;
     }
 
     /** @return numéro du dernier coup accepté ; zéro avant la première attaque. */
     @Override
-    public final long getAttackSequence() {
+    public long getAttackSequence() {
         return attackSequence;
     }
 
     /** @return true tant que les commandes doivent être ignorées après une parade. */
     @Override
-    public final boolean isParryBlocked() {
+    public boolean isParryBlocked() {
         return parryRemaining > 0f;
     }
 
@@ -363,7 +352,7 @@ public abstract class AbstractFighter implements Fighter {
      * @param maxX dernière abscisse autorisée pour le centre du corps
      */
     @Override
-    public final void applyParry(float displacement, float duration, float minX, float maxX) {
+    public void applyParry(float displacement, float duration, float minX, float maxX) {
         if (dead) return;
         x = Math.max(minX, Math.min(maxX, x + displacement));
         endAttack();
@@ -375,19 +364,19 @@ public abstract class AbstractFighter implements Fighter {
 
     /** @return true entre le coup fatal et la réapparition effective. */
     @Override
-    public final boolean isDead() {
+    public boolean isDead() {
         return dead;
     }
 
     /** @return temps de simulation depuis le décès, figé pendant la pause. */
     @Override
-    public final float getDeathElapsed() {
+    public float getDeathElapsed() {
         return deathElapsed;
     }
 
     /** @return génération de vie utilisée par le renderer, sans réinitialiser les statistiques du match. */
     @Override
-    public final long getLifeSequence() {
+    public long getLifeSequence() {
         return lifeSequence;
     }
 
@@ -396,7 +385,7 @@ public abstract class AbstractFighter implements Fighter {
      * @return false si le combattant était déjà mort, true pour un nouveau décès
      */
     @Override
-    public final boolean die() {
+    public boolean die() {
         if (dead) return false;
         resetActions();
         dead = true;
@@ -413,7 +402,7 @@ public abstract class AbstractFighter implements Fighter {
      * @param right orientation vers l'adversaire vivant
      */
     @Override
-    public final void respawn(float spawnX, float floorY, boolean right) {
+    public void respawn(float spawnX, float floorY, boolean right) {
         resetActions();
         x = spawnX;
         y = floorY;
@@ -425,7 +414,8 @@ public abstract class AbstractFighter implements Fighter {
     }
 
     /** @return true tant que le coup précédent recharge : un nouveau coup serait refusé. */
-    public final boolean isAttackCoolingDown() {
+    @Override
+    public boolean isAttackCoolingDown() {
         return attackCooldownRemaining > 0f;
     }
 
@@ -451,7 +441,7 @@ public abstract class AbstractFighter implements Fighter {
      * @param right bord droit autorisé pour la hurtbox
      */
     @Override
-    public final void constrainTo(float left, float right) {
+    public void constrainTo(float left, float right) {
         if (dead) return;
         Box body = getHurtbox();
         float minimum = left + x - body.x();
@@ -460,27 +450,27 @@ public abstract class AbstractFighter implements Fighter {
     }
 
     @Override
-    public final boolean isCrouching() {
+    public boolean isCrouching() {
         return crouching;
     }
 
     @Override
-    public final float getX() {
+    public float getX() {
         return x;
     }
 
     @Override
-    public final float getY() {
+    public float getY() {
         return y;
     }
 
     @Override
-    public final boolean isFacingRight() {
+    public boolean isFacingRight() {
         return facingRight;
     }
 
     @Override
-    public final boolean isMoving() {
+    public boolean isMoving() {
         return velocityX != 0 && !crouching;
     }
 }

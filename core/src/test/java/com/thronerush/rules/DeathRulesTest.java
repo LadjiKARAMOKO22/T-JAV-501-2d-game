@@ -3,7 +3,9 @@ package com.thronerush.rules;
 import java.util.List;
 import com.thronerush.model.AttackHeight;
 import com.thronerush.model.Box;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
+import com.thronerush.model.FighterClass;
+import com.thronerush.model.Fighters;
 import com.thronerush.model.PlayerId;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,10 +25,10 @@ class MatchGameplayTest {
     @Test void killTransfersPriorityAndIgnoresDuplicatesIncludingAfterRespawn() {
         for (PlayerId killer : PlayerId.values()) {
             Match match = new Match();
-            Knight a = new Knight(2200f, 48f, 48f);
-            Knight b = new Knight(2230f, 48f, 48f, false);
-            Knight attacker = killer == PlayerId.P1 ? a : b;
-            Knight victim = killer == PlayerId.P1 ? b : a;
+            Fighter a = Fighters.knight(2200f, 48f, 48f);
+            Fighter b = Fighters.knight(2230f, 48f, 48f, false);
+            Fighter attacker = killer == PlayerId.P1 ? a : b;
+            Fighter victim = killer == PlayerId.P1 ? b : a;
             attacker.attack(AttackHeight.MID);
             MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
             assertTrue(gameplay.handleCombat(hit(killer)));
@@ -70,8 +72,8 @@ class MatchGameplayTest {
     /** Le duel neutre ferme les deux sorties en tenant compte des 20 pixels du corps. */
     @Test void neutralPlayersCannotLeaveCentralScreenByRunningOrRolling() {
         Match match = new Match();
-        Knight a = new Knight(1931f, 48f, 48f, false);
-        Knight b = new Knight(2549f, 48f, 48f);
+        Fighter a = Fighters.knight(1931f, 48f, 48f, false);
+        Fighter b = Fighters.knight(2549f, 48f, 48f);
         MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
         a.move(-1); b.roll(); a.update(1f); b.update(1f);
         gameplay.constrainProgression();
@@ -84,10 +86,10 @@ class MatchGameplayTest {
     @Test void progressionAndCameraUsePriorityDirectionForBothPlayers() {
         for (PlayerId player : PlayerId.values()) {
             Match match = new Match(player);
-            Knight a = new Knight(2240f, 48f, 48f);
-            Knight b = new Knight(2240f, 48f, 48f);
-            Knight leader = player == PlayerId.P1 ? a : b;
-            Knight other = player == PlayerId.P1 ? b : a;
+            Fighter a = Fighters.knight(2240f, 48f, 48f);
+            Fighter b = Fighters.knight(2240f, 48f, 48f);
+            Fighter leader = player == PlayerId.P1 ? a : b;
+            Fighter other = player == PlayerId.P1 ? b : a;
             int direction = player.getGoalDirection();
             MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
             other.move(direction); other.update(10f);
@@ -110,10 +112,10 @@ class MatchGameplayTest {
     @Test void nearEdgeRespawnUsesSafeFallbackAndKeepsWholeBodyInsideMargin() {
         for (PlayerId player : PlayerId.values()) {
             Match match = new Match();
-            Knight a = new Knight(player == PlayerId.P1 ? 2540f : 2100f, 48f, 48f);
-            Knight b = new Knight(player == PlayerId.P2 ? 1940f : 2200f, 48f, 48f, false);
-            Knight leader = player == PlayerId.P1 ? a : b;
-            Knight returning = player == PlayerId.P1 ? b : a;
+            Fighter a = Fighters.knight(player == PlayerId.P1 ? 2540f : 2100f, 48f, 48f);
+            Fighter b = Fighters.knight(player == PlayerId.P2 ? 1940f : 2200f, 48f, 48f, false);
+            Fighter leader = player == PlayerId.P1 ? a : b;
+            Fighter returning = player == PlayerId.P1 ? b : a;
             MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
             gameplay.handleCombat(hit(player)); gameplay.update(1f);
             assertFalse(returning.isDead());
@@ -128,8 +130,8 @@ class MatchGameplayTest {
     /** Un trou ou une zone mortelle sous le point idéal impose une autre place réellement supportée. */
     @Test void placementAvoidsHolesHazardsAndSolidObstacles() {
         Match match = new Match();
-        Knight a = new Knight(2200f, 48f, 48f);
-        Knight b = new Knight(2230f, 48f, 48f);
+        Fighter a = Fighters.knight(2200f, 48f, 48f);
+        Fighter b = Fighters.knight(2230f, 48f, 48f);
         List<Box> terrain = List.of(new Box(1920f, 0f, 450f, 48f),
                 new Box(2430f, 0f, 130f, 48f), new Box(2320f, 48f, 40f, 64f));
         List<Box> hazards = List.of(new Box(2430f, 48f, 60f, 32f));
@@ -145,8 +147,8 @@ class MatchGameplayTest {
     /** Une carte sans place sûre n'invente pas un sol ; l'attente peut aboutir après déplacement du vivant. */
     @Test void impossiblePlacementWaitsAtZeroAndRetriesExactlyOnce() {
         Match match = new Match();
-        Knight a = new Knight(2200f, 48f, 48f);
-        Knight b = new Knight(2230f, 48f, 48f);
+        Fighter a = Fighters.knight(2200f, 48f, 48f);
+        Fighter b = Fighters.knight(2230f, 48f, 48f);
         List<Box> narrowSupport = List.of(new Box(2190f, 0f, 20f, 48f));
         MatchGameplay gameplay = new MatchGameplay(match, a, b, narrowSupport, List.of(), WIDTH);
         gameplay.handleCombat(hit(PlayerId.P1)); gameplay.update(1f);
@@ -160,13 +162,13 @@ class MatchGameplayTest {
     /** Les morts ne participent plus au resolver, et une parade n'affecte ni séries ni priorité. */
     @Test void deadKnightsAndParriesNeverRegisterKills() {
         Match match = new Match();
-        Knight a = new Knight(2200f, 48f, 48f);
-        Knight b = new Knight(2230f, 48f, 48f, false);
+        Fighter a = Fighters.knight(2200f, 48f, 48f);
+        Fighter b = Fighters.knight(2230f, 48f, 48f, false);
         MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
         assertFalse(gameplay.handleCombat(new CombatResult(CombatResult.Type.PARRY,
                 null, null, AttackHeight.MID, AttackHeight.MID)));
         assertNull(match.getPriority()); assertNull(match.getRespawningPlayer());
-        a.attack(AttackHeight.MID); a.update(Knight.STATS.attackFrameDuration());
+        a.attack(AttackHeight.MID); a.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
         b.die();
         assertEquals(CombatResult.Type.NONE, new CombatResolver().resolve(a, b).type());
         assertFalse(gameplay.handleCombat(hit(PlayerId.P1)));
@@ -185,8 +187,8 @@ class MatchGameplayTest {
                 new Box(4224f, 64f, 256f, 16f),    // marche à 80
                 new Box(4288f, 80f, 192f, 16f));   // marche à 96
         Match match = new Match();
-        Knight a = new Knight(4000f, 48f, 48f);
-        Knight b = new Knight(4030f, 48f, 48f, false);
+        Fighter a = Fighters.knight(4000f, 48f, 48f);
+        Fighter b = Fighters.knight(4030f, 48f, 48f, false);
         a.attack(AttackHeight.MID);
         MatchGameplay gameplay = new MatchGameplay(match, a, b, lastScreen, List.of(), WIDTH);
         assertTrue(gameplay.handleCombat(hit(PlayerId.P1)));

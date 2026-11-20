@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.thronerush.model.AttackHeight;
+import com.thronerush.model.AttackPhase;
 import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
 import com.thronerush.model.FighterStats;
@@ -56,6 +57,8 @@ class CommandOnFighterTest {
         @Override public boolean isAttacking() { return false; }
         @Override public AttackHeight getAttackHeight() { return null; }
         @Override public float getAttackElapsed() { return 0f; }
+        @Override public AttackPhase getAttackPhase() { return AttackPhase.NONE; }
+        @Override public boolean isAttackCoolingDown() { return false; }
         @Override public long getAttackSequence() { return 0L; }
         @Override public boolean isParryBlocked() { return false; }
         @Override public boolean isDead() { return false; }

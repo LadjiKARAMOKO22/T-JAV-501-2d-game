@@ -12,10 +12,10 @@ class CombatLoopTest {
     @Test void liveMatchKillsRespawnsAndFreezesDuringPauseForBothPlayers() {
         for (PlayerId killer : PlayerId.values()) {
             Match match = new Match();
-            Knight first = new Knight(2200f, 48f, 48f);
-            Knight second = new Knight(2230f, 48f, 48f, false);
-            Knight attacker = killer == PlayerId.P1 ? first : second;
-            Knight victim = killer == PlayerId.P1 ? second : first;
+            Fighter first = Fighters.knight(2200f, 48f, 48f);
+            Fighter second = Fighters.knight(2230f, 48f, 48f, false);
+            Fighter attacker = killer == PlayerId.P1 ? first : second;
+            Fighter victim = killer == PlayerId.P1 ? second : first;
             MatchGameplay gameplay = new MatchGameplay(match, first, second,
                     List.of(new Box(0f, 0f, 4480f, 48f)), List.of(), 4480f);
             List<CombatResult> events = new ArrayList<>();
@@ -40,8 +40,8 @@ class CombatLoopTest {
 
     /** Une parade réelle conserve la phase neutre du match et n'amorce aucun délai de mort. */
     @Test void liveMatchParryDoesNotKillOrGrantPriority() {
-        Knight first = new Knight(2200f, 48f, 48f);
-        Knight second = new Knight(2260f, 48f, 48f, false);
+        Fighter first = Fighters.knight(2200f, 48f, 48f);
+        Fighter second = Fighters.knight(2260f, 48f, 48f, false);
         Match match = new Match();
         MatchGameplay gameplay = new MatchGameplay(match, first, second,
                 List.of(new Box(0f, 0f, 4480f, 48f)), List.of(), 4480f);
@@ -56,8 +56,8 @@ class CombatLoopTest {
     }
     /** Le grand delta ne saute pas MID, même s'il dépasse toute la durée du coup. */
     @Test void largeDeltaEmitsOnlyOneHitAndDoesNotChangeMatch() {
-        Knight a = new Knight(100f, 48f, 48f);
-        Knight b = new Knight(130f, 48f, 48f);
+        Fighter a = Fighters.knight(100f, 48f, 48f);
+        Fighter b = Fighters.knight(130f, 48f, 48f);
         a.attack(AttackHeight.MID);
         List<CombatResult> events = new ArrayList<>();
         new CombatLoop(a, b, new CombatResolver(), 1000f, events::add).advance(1f);
@@ -72,10 +72,10 @@ class CombatLoopTest {
     /** Même blocage pour J1/J2, commandes rejetées, puis restitution de toutes les actions. */
     @Test void parryPushes24BlocksForPointThreeAndReturnsControl() {
         for (boolean swapped : new boolean[]{false, true}) {
-            Knight left = new Knight(100f, 48f, 48f);
-            Knight right = new Knight(160f, 48f, 48f, false);
+            Fighter left = Fighters.knight(100f, 48f, 48f);
+            Fighter right = Fighters.knight(160f, 48f, 48f, false);
             left.attack(AttackHeight.MID); right.attack(AttackHeight.MID);
-            left.update(Knight.STATS.attackFrameDuration()); right.update(Knight.STATS.attackFrameDuration());
+            left.update(FighterClass.KNIGHT.getStats().attackFrameDuration()); right.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
             List<CombatResult> events = new ArrayList<>();
             CombatResolver resolver = new CombatResolver();
             new CombatLoop(swapped ? right : left, swapped ? left : right, resolver, 1000f, events::add)
@@ -83,7 +83,7 @@ class CombatLoopTest {
             assertEquals(1, events.size());
             assertEquals(CombatResult.Type.PARRY, events.get(0).type());
             assertEquals(76f, left.getX()); assertEquals(184f, right.getX());
-            for (Knight knight : new Knight[]{left, right}) {
+            for (Fighter knight : new Fighter[]{left, right}) {
                 assertFalse(knight.isAttacking());
                 assertNull(knight.getAttackHitbox());
                 knight.move(1); knight.jump(); knight.roll(); knight.crouch(true);
@@ -107,8 +107,8 @@ class CombatLoopTest {
     @Test void everyAttackIsDetectedAcrossLargeDeltaInBothDirections() {
         for (AttackHeight height : AttackHeight.values()) {
             for (boolean mirrored : new boolean[]{false, true}) {
-                Knight attacker = new Knight(mirrored ? 130f : 100f, 48f, 48f, !mirrored);
-                Knight target = new Knight(mirrored ? 100f : 130f, 48f, 48f);
+                Fighter attacker = Fighters.knight(mirrored ? 130f : 100f, 48f, 48f, !mirrored);
+                Fighter target = Fighters.knight(mirrored ? 100f : 130f, 48f, 48f);
                 attacker.attack(height);
                 List<CombatResult> events = new ArrayList<>();
                 new CombatLoop(mirrored ? target : attacker, mirrored ? attacker : target,
@@ -123,14 +123,14 @@ class CombatLoopTest {
 
     /** La pause ne simule rien ; le blocage ne progresse pas non plus avec un delta nul. */
     @Test void zeroDeltaFreezesCombatAndParryIsClampedToMap() {
-        Knight a = new Knight(15f, 48f, 48f);
-        Knight b = new Knight(75f, 48f, 48f, false);
+        Fighter a = Fighters.knight(15f, 48f, 48f);
+        Fighter b = Fighters.knight(75f, 48f, 48f, false);
         a.attack(AttackHeight.MID); b.attack(AttackHeight.MID);
         List<CombatResult> events = new ArrayList<>();
         CombatLoop loop = new CombatLoop(a, b, new CombatResolver(), 100f, events::add);
         loop.advance(0f);
         assertEquals(0f, a.getAttackElapsed()); assertTrue(events.isEmpty());
-        a.update(Knight.STATS.attackFrameDuration()); b.update(Knight.STATS.attackFrameDuration());
+        a.update(FighterClass.KNIGHT.getStats().attackFrameDuration()); b.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
         loop.advance(0.001f);
         assertEquals(10f, a.getX()); assertEquals(90f, b.getX());
         loop.advance(0f);

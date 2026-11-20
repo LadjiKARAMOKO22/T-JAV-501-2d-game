@@ -1,17 +1,19 @@
 package com.thronerush.input.command;
 
+import com.thronerush.model.Fighter;
+import com.thronerush.model.Fighters;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.thronerush.model.Knight;
 
 public class JumpCommandTest {
   @Test
   void jumpGoesUp() {
-      Knight knight = new Knight(0f, 48f, 48);
+      Fighter knight = Fighters.knight(0f, 48f, 48);
       new JumpCommand().execute(knight);
       knight.update(0.1f);
       assertTrue(knight.getY() > 48f);
@@ -20,7 +22,7 @@ public class JumpCommandTest {
 
   @Test
   void knightLandsBackOnGround() {
-      Knight knight = new Knight(0f, 48f, 48);
+      Fighter knight = Fighters.knight(0f, 48f, 48);
       new JumpCommand().execute(knight);
       for (int i = 0; i < 120; i++) {         // 2 secondes à 60 images/s
           knight.update(1f / 60f);
@@ -31,8 +33,8 @@ public class JumpCommandTest {
 
   @Test
   void noDoubleJump() {
-      Knight once = new Knight(0f, 48f, 48);
-      Knight twice = new Knight(0f, 48f, 48);
+      Fighter once = Fighters.knight(0f, 48f, 48);
+      Fighter twice = Fighters.knight(0f, 48f, 48);
       new JumpCommand().execute(once);
       new JumpCommand().execute(twice);
       once.update(0.1f);
@@ -45,7 +47,7 @@ public class JumpCommandTest {
 
   @Test
   void cannotCrouchInTheAir() {
-      Knight knight = new Knight(0f, 48f, 48);
+      Fighter knight = Fighters.knight(0f, 48f, 48);
       new JumpCommand().execute(knight);
       knight.update(0.1f);
       new CrouchCommand(true).execute(knight);

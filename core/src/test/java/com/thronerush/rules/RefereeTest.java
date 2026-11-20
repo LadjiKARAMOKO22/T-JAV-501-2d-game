@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import com.thronerush.model.Arena;
 import com.thronerush.model.Box;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
+import com.thronerush.model.Fighters;
 import com.thronerush.model.PlayerId;
 
 /**
@@ -40,8 +41,8 @@ class RefereeTest {
 
     @Test
     void priorityPlayerFallsAndRespawnsAtOnceOnTheSideHeCameFrom() {
-        Knight knight1 = new Knight(3544f, 20f, true, SCREEN_PLUS_2);   // dans la zone « mort »
-        Knight knight2 = new Knight(3700f, 48f, false, SCREEN_PLUS_2);
+        Fighter knight1 = Fighters.knight(3544f, 20f, true, SCREEN_PLUS_2);   // dans la zone « mort »
+        Fighter knight2 = Fighters.knight(3700f, 48f, false, SCREEN_PLUS_2);
 
         referee.update(knight1, knight2);
 
@@ -57,8 +58,8 @@ class RefereeTest {
 
     @Test
     void opponentFallsAndRespawnsOnHisSideWhilePriorityIsKept() {
-        Knight knight1 = new Knight(3300f, 48f, true, SCREEN_PLUS_2);
-        Knight knight2 = new Knight(3544f, 20f, false, SCREEN_PLUS_2);
+        Fighter knight1 = Fighters.knight(3300f, 48f, true, SCREEN_PLUS_2);
+        Fighter knight2 = Fighters.knight(3544f, 20f, false, SCREEN_PLUS_2);
 
         referee.update(knight1, knight2);
 
@@ -70,8 +71,8 @@ class RefereeTest {
 
     @Test
     void fallingThroughTheHoleIsDetectedFrameAfterFrame() {
-        Knight knight1 = new Knight(3544f, 48f, true, SCREEN_PLUS_2);   // au-dessus du trou
-        Knight knight2 = new Knight(3700f, 48f, false, SCREEN_PLUS_2);
+        Fighter knight1 = Fighters.knight(3544f, 48f, true, SCREEN_PLUS_2);   // au-dessus du trou
+        Fighter knight2 = Fighters.knight(3700f, 48f, false, SCREEN_PLUS_2);
         for (int i = 0; i < 60 && match.getPriority() == PlayerId.P1; i++) {
             knight1.update(1f / 60f);
             referee.update(knight1, knight2);
@@ -82,8 +83,8 @@ class RefereeTest {
 
     @Test
     void bothFallingRespawnFacingEachOther() {
-        Knight knight1 = new Knight(3540f, 20f, true, SCREEN_PLUS_2);
-        Knight knight2 = new Knight(3548f, 20f, false, SCREEN_PLUS_2);
+        Fighter knight1 = Fighters.knight(3540f, 20f, true, SCREEN_PLUS_2);
+        Fighter knight2 = Fighters.knight(3548f, 20f, false, SCREEN_PLUS_2);
 
         referee.update(knight1, knight2);
 
@@ -100,8 +101,8 @@ class RefereeTest {
     void enteringANewScreenRespawnsTheOpponentAhead() {
         Match fresh = new Match(PlayerId.P1);
         Referee freshReferee = new Referee(fresh, new RespawnPolicy(48f));
-        Knight knight1 = new Knight(2600f, 48f, 48f, true);        // vient d'entrer sur l'écran +1
-        Knight knight2 = new Knight(2300f, 48f, 48f, false);
+        Fighter knight1 = Fighters.knight(2600f, 48f, 48f, true);        // vient d'entrer sur l'écran +1
+        Fighter knight2 = Fighters.knight(2300f, 48f, 48f, false);
 
         freshReferee.update(knight1, knight2);
 
@@ -112,8 +113,8 @@ class RefereeTest {
 
     @Test
     void nothingMovesWithoutFallOrScreenChange() {
-        Knight knight1 = new Knight(3300f, 48f, true, SCREEN_PLUS_2);
-        Knight knight2 = new Knight(3700f, 48f, false, SCREEN_PLUS_2);
+        Fighter knight1 = Fighters.knight(3300f, 48f, true, SCREEN_PLUS_2);
+        Fighter knight2 = Fighters.knight(3700f, 48f, false, SCREEN_PLUS_2);
 
         referee.update(knight1, knight2);
 

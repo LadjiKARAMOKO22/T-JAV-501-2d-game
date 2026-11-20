@@ -8,12 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.thronerush.model.AttackHeight;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
+import com.thronerush.model.Fighters;
 import com.thronerush.model.PlayerId;
 
 class RespawnPolicyTest {
     /** Seule la largeur de son corps compte pour le calcul du point de réapparition. */
-    private static final Knight RETURNING = new Knight(0f, 48f, 48f);
+    private static final Fighter RETURNING = Fighters.knight(0f, 48f, 48f);
 
     @Test
     void respawnsAtRightEdgeWhenP1HasPriority() {
@@ -38,7 +39,7 @@ class RespawnPolicyTest {
 
     @Test
     void respawnAheadMovesOpponentAndClearsItsActions() {
-        Knight opponent = new Knight(2400f, 48f, 48f, false);
+        Fighter opponent = Fighters.knight(2400f, 48f, 48f, false);
         opponent.attack(AttackHeight.MID);
         new RespawnPolicy(48f).respawnAhead(opponent, PlayerId.P1, 1);
 
@@ -52,7 +53,7 @@ class RespawnPolicyTest {
     @Test
     void rejectsNullArguments() {
         RespawnPolicy policy = new RespawnPolicy(48f);
-        Knight knight = new Knight(0f, 48f, 48f);
+        Fighter knight = Fighters.knight(0f, 48f, 48f);
         assertThrows(IllegalArgumentException.class, () -> policy.respawnAhead(null, PlayerId.P1, 0));
         assertThrows(IllegalArgumentException.class, () -> policy.respawnAhead(knight, null, 0));
     }

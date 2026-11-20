@@ -10,9 +10,8 @@ import com.thronerush.model.Arena;
 import com.thronerush.model.AttackHeight;
 import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighters;
 import com.thronerush.model.PlayerId;
-import com.thronerush.model.Spearman;
 
 /** L'arbitre ne connaît que des Fighter : la portée du lancier vient uniquement de ses stats. */
 class SpearmanReachTest {
@@ -26,9 +25,9 @@ class SpearmanReachTest {
     @Test void everyAttackHitsWhereTheKnightMisses() {
         for (AttackHeight height : AttackHeight.values()) {
             assertEquals(CombatResult.Type.NONE,
-                    attackAt55Pixels(new Knight(2200f, 48f, true, ARENA), height).type(), "chevalier " + height);
+                    attackAt55Pixels(Fighters.knight(2200f, 48f, true, ARENA), height).type(), "chevalier " + height);
 
-            CombatResult result = attackAt55Pixels(new Spearman(2200f, 48f, true, ARENA), height);
+            CombatResult result = attackAt55Pixels(Fighters.spearman(2200f, 48f, true, ARENA), height);
             assertEquals(CombatResult.Type.HIT, result.type(), "lancier " + height);
             assertEquals(PlayerId.P1, result.attacker());
         }
@@ -39,7 +38,7 @@ class SpearmanReachTest {
      * Le temps avance par pas de 1/60 s comme en jeu : un seul grand pas ferait traverser le sol par gravité.
      */
     private static CombatResult attackAt55Pixels(Fighter attacker, AttackHeight height) {
-        Fighter defender = new Knight(2255f, 48f, false, ARENA);
+        Fighter defender = Fighters.knight(2255f, 48f, false, ARENA);
         attacker.attack(height);
         float remaining = (height.getPreparationFrames() + 0.5f) * attacker.getStats().attackFrameDuration();
         while (remaining > 0f) {

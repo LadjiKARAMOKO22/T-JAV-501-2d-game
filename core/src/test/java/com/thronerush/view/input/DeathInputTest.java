@@ -6,7 +6,8 @@ import java.util.Set;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.thronerush.input.command.Command;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
+import com.thronerush.model.Fighters;
 import com.thronerush.model.PlayerId;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,7 +33,7 @@ class DeathInputTest {
             for (int index = 0; index < controllers.length; index++) {
                 int attack = index == 0 ? Input.Keys.F : Input.Keys.SPACE;
                 held.clear(); pressed.clear(); held.add(attack); pressed.add(attack);
-                Knight knight = new Knight(2200f, 48f, 48f);
+                Fighter knight = Fighters.knight(2200f, 48f, 48f);
                 knight.die();
                 for (Command command : controllers[index].poll()) command.execute(knight);
                 assertFalse(knight.isAttacking());

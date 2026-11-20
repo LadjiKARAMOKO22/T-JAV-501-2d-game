@@ -2,8 +2,8 @@ package com.thronerush.model;
 
 /**
  * Contrat d'un combattant, utilisé par les commandes, les règles et la vue. Java pur, sans LibGDX.
- * Les personnages concrets ne sont nommés qu'à leur création et dans leur propre renderer :
- * partout ailleurs on manipule un Fighter, sans instanceof.
+ * Les classes de combattant ne sont nommées qu'à leur création ({@link FighterClass}) et pour choisir
+ * leurs planches de sprites : partout ailleurs on manipule un Fighter, sans instanceof.
  * Aucun setter : les seules modifications sont des intentions de joueur ou des décisions des règles.
  */
 public interface Fighter {
@@ -79,6 +79,12 @@ public interface Fighter {
 
     /** @return secondes écoulées depuis le début du coup, horloge du renderer */
     float getAttackElapsed();
+
+    /** @return phase du coup en cours au tempo du personnage, ou NONE hors attaque */
+    AttackPhase getAttackPhase();
+
+    /** @return true tant que le coup précédent recharge : un nouveau coup serait refusé */
+    boolean isAttackCoolingDown();
 
     /** @return numéro du dernier coup accepté, pour ne résoudre chaque coup qu'une fois */
     long getAttackSequence();

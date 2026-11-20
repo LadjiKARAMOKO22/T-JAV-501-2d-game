@@ -2,28 +2,29 @@ package com.thronerush.model;
 
 /**
  * Classes de combattant proposées avant le match. Java pur, sans LibGDX.
- * Avec les sous-classes elles-mêmes, c'est le seul endroit qui nomme {@link Knight} et {@link Spearman} :
- * le reste du jeu crée un combattant par {@link #create} et le manipule comme un {@link Fighter}.
+ * Une classe n'est qu'un nom et des {@link FighterStats} : tous les combattants partagent le même code
+ * ({@link StandardFighter}), et le reste du jeu les crée par {@link #create} puis les manipule
+ * comme des {@link Fighter}, sans jamais savoir de quelle classe ils sont.
  *
- * <p>Pour ajouter une classe : écrire la sous-classe d'{@link AbstractFighter}, déposer ses planches dans
- * {@code assets/characters/<id>/colour1} et {@code colour2}, puis ajouter une ligne ici.
+ * <p>Pour ajouter une classe : déposer ses planches dans {@code assets/characters/<id>/colour1}
+ * et {@code colour2}, puis ajouter une ligne ici.
  */
 public enum FighterClass {
-    KNIGHT("knight", "CHEVALIER", "+ COUPS RAPIDES", "- PORTEE COURTE", Knight::new),
-    SPEARMAN("spearman", "LANCIER", "+ LONGUE PORTEE", "- COUPS LENTS", Spearman::new);
+    KNIGHT("knight", "CHEVALIER", "+ COUPS RAPIDES", "- PORTEE COURTE", FighterStats.of(1f / 12f, 0f, 44f)),
+    SPEARMAN("spearman", "LANCIER", "+ LONGUE PORTEE", "- COUPS LENTS", FighterStats.of(1f / 8f, 0.45f, 55f));
 
     private final String id;
     private final String title;
     private final String strength;
     private final String weakness;
-    private final Factory factory;
+    private final FighterStats stats;
 
-    FighterClass(String id, String title, String strength, String weakness, Factory factory) {
+    FighterClass(String id, String title, String strength, String weakness, FighterStats stats) {
         this.id = id;
         this.title = title;
         this.strength = strength;
         this.weakness = weakness;
-        this.factory = factory;
+        this.stats = stats;
     }
 
     /**
@@ -34,7 +35,7 @@ public enum FighterClass {
      * @param arena décor de la partie
      */
     public Fighter create(float x, float y, boolean facingRight, Arena arena) {
-        return factory.create(x, y, facingRight, arena);
+        return new StandardFighter(x, y, facingRight, arena, stats);
     }
 
     /** @return identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters} */
@@ -57,9 +58,8 @@ public enum FighterClass {
         return weakness;
     }
 
-    /** Signature commune aux constructeurs des combattants concrets. */
-    @FunctionalInterface
-    private interface Factory {
-        Fighter create(float x, float y, boolean facingRight, Arena arena);
+    /** @return vitesses, tempo, portée et corps de cette classe */
+    public FighterStats getStats() {
+        return stats;
     }
 }
