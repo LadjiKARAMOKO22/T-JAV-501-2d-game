@@ -5,8 +5,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.thronerush.config.Arena;
-import com.thronerush.model.PlayerId;
+import com.thronerush.rules.MatchSetup;
+import com.thronerush.rules.RoundSeries;
 import com.thronerush.view.audio.AudioSettings;
 import com.thronerush.view.audio.AudioSettingsStore;
 import com.thronerush.view.audio.MusicPlayer;
@@ -15,9 +15,11 @@ import com.thronerush.view.input.KeyBindingsStore;
 import com.thronerush.view.loader.Fonts;
 import com.thronerush.view.screen.ControlsScreen;
 import com.thronerush.view.screen.CreditsScreen;
+import com.thronerush.view.screen.FighterSelectScreen;
 import com.thronerush.view.screen.GameScreen;
 import com.thronerush.view.screen.MainMenuScreen;
 import com.thronerush.view.screen.MapSelectScreen;
+import com.thronerush.view.screen.RoundsSelectScreen;
 import com.thronerush.view.screen.SettingsScreen;
 import com.thronerush.view.screen.VictoryScreen;
 import com.thronerush.view.ui.MenuBackground;
@@ -26,11 +28,13 @@ import com.thronerush.view.ui.MenuBackground;
  * {@link com.badlogic.gdx.ApplicationListener} partagé par toutes les plateformes.
  * Possède les ressources communes (batch, polices, fond des menus) et gère l'enchaînement des écrans :
  * <pre>
- * Menu principal ─┬─ Jouer ──► Choix de la map ──► Partie ──(Échap)──► Pause ─┬─ Reprendre
- *                 │                                  │                        ├─ Recommencer ──► Partie
- *                 │                                  │                        └─ Retour au menu
- *                 │                                  └─ trône atteint ──► Victoire ─┬─ Rejouer ──► Partie
- *                 │                                                                  └─ Menu principal
+ * Menu principal ─┬─ Jouer ──► Manches ──► Classes ──► Map ──► Manche 1 ──(Échap)──► Pause ─┬─ Reprendre
+ *                 │                                               │                       ├─ Recommencer ──► Manche 1
+ *                 │                                               │                       └─ Retour au menu
+ *                 │                                               └─ trône atteint ─┬─ série en cours ──► Manche suivante
+ *                 │                                                                 └─ série gagnée ──► Victoire ─┬─ Rejouer
+ *                 │                                                                                             ├─ Changer les réglages
+ *                 │                                                                                             └─ Menu principal
  *                 ├─ Paramètres ─► Retour (volume musique, volume effets, couper le son)
  *                 ├─ Contrôles ──► Retour
  *                 ├─ Crédits ────► Retour
@@ -60,8 +64,10 @@ public class ThroneRushGame extends Game {
     private KeyBindings keyBindings;
     /** Écran à afficher au début de la prochaine image. */
     private Screen pendingScreen;
-    /** Map du prochain match, choisie dans l'écran de choix de map. */
-    private Arena arena = Arena.CHATEAU;
+    /** Manches, classes et map du prochain match, remplis par les écrans d'avant-match et gardés pour « Rejouer ». */
+    private final MatchSetup setup = new MatchSetup();
+    /** Score de la série en cours, créé à chaque nouveau match. */
+    private RoundSeries series;
 
     @Override
     public void create() {
@@ -98,28 +104,35 @@ public class ThroneRushGame extends Game {
         changeScreen(new MainMenuScreen(this));
     }
 
-    /** Ouvre l'écran de choix de la map. */
+    /** Avant-match, étape 1 : nombre de manches. */
+    public void chooseRounds() {
+        changeScreen(new RoundsSelectScreen(this));
+    }
+
+    /** Avant-match, étape 2 : classe de chaque joueur. */
+    public void chooseFighters() {
+        changeScreen(new FighterSelectScreen(this));
+    }
+
+    /** Avant-match, étape 3 : map. */
     public void chooseMap() {
         changeScreen(new MapSelectScreen(this));
     }
 
-    /** Lance un match sur la map choisie et la retient pour « Recommencer » et « Rejouer ». */
-    public void startMatch(Arena chosen) {
-        if (chosen == null) {
-            throw new IllegalArgumentException("map obligatoire");
-        }
-        arena = chosen;
-        startMatch();
-    }
-
-    /** Relance un match sur la dernière map choisie (« Recommencer » et « Rejouer »). */
+    /** Lance un nouveau match avec les réglages actuels, score à zéro (« Jouer », « Recommencer », « Rejouer »). */
     public void startMatch() {
-        changeScreen(new GameScreen(this, arena));
+        series = new RoundSeries(setup.getRounds());
+        playNextRound();
     }
 
-    /** @return la dernière map choisie (le château par défaut) */
-    public Arena getArena() {
-        return arena;
+    /** Lance la manche suivante de la série en cours. */
+    public void playNextRound() {
+        changeScreen(new GameScreen(this, setup, series));
+    }
+
+    /** @return les réglages du prochain match, modifiés par les écrans d'avant-match */
+    public MatchSetup getSetup() {
+        return setup;
     }
 
     public void showControls() {
@@ -134,8 +147,9 @@ public class ThroneRushGame extends Game {
         changeScreen(new CreditsScreen(this));
     }
 
-    public void showVictory(PlayerId winner) {
-        changeScreen(new VictoryScreen(this, winner));
+    /** @param finished série terminée, qui désigne le vainqueur et le score final */
+    public void showVictory(RoundSeries finished) {
+        changeScreen(new VictoryScreen(this, finished));
     }
 
     public void quit() {

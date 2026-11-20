@@ -23,12 +23,13 @@ import com.thronerush.input.command.Command;
 import com.thronerush.model.Arena;
 import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
-import com.thronerush.model.Knight;
+import com.thronerush.model.FighterClass;
 import com.thronerush.model.PlayerId;
-import com.thronerush.model.Spearman;
 import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
 import com.thronerush.rules.MatchGameplay;
+import com.thronerush.rules.MatchSetup;
+import com.thronerush.rules.RoundSeries;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.audio.CombatSounds;
 import com.thronerush.view.audio.FootstepSounds;
@@ -39,7 +40,7 @@ import com.thronerush.view.render.DecorEffects;
 import com.thronerush.view.render.FighterRenderer;
 import com.thronerush.view.render.SpriteSheetRenderer;
 
-/** Écran de jeu : affiche l'arène chargée depuis Tiled. */
+/** Écran de jeu : une manche, dans l'arène et avec les classes choisies avant le match. */
 public class GameScreen implements Screen {
     private static final float VIEW_WIDTH = 640f;
     private static final float VIEW_HEIGHT = 368f;
@@ -69,6 +70,10 @@ public class GameScreen implements Screen {
     private final ThroneRushGame game;
     /** Map choisie dans l'écran de choix de map (fichier .tmx et ambiance). */
     private final com.thronerush.config.Arena choice;
+    /** Classes choisies par les joueurs avant le match. */
+    private final MatchSetup setup;
+    /** Score de la série, partagé par toutes les manches du match. */
+    private final RoundSeries series;
     /** Teinte, dégradé et particules propres à la map choisie. */
     private ArenaAmbience ambience;
     /** HUD, pause et victoire (voir MatchOverlay). */
@@ -88,12 +93,18 @@ public class GameScreen implements Screen {
     /** Bruits d'épée : coups dans le vide, touches et parades. */
     private CombatSounds combatSounds;
 
-    public GameScreen(ThroneRushGame game, com.thronerush.config.Arena choice) {
-        if (choice == null) {
-            throw new IllegalArgumentException("map obligatoire");
+    /**
+     * @param setup manches, classes et map choisies avant le match
+     * @param series score de la série en cours, mis à jour à la fin de la manche
+     */
+    public GameScreen(ThroneRushGame game, MatchSetup setup, RoundSeries series) {
+        if (setup == null || series == null) {
+            throw new IllegalArgumentException("réglages et série obligatoires");
         }
         this.game = game;
-        this.choice = choice;
+        this.setup = setup;
+        this.series = series;
+        this.choice = setup.getArena();
     }
 
     @Override
@@ -111,15 +122,14 @@ public class GameScreen implements Screen {
         camera.position.set(START_X, VIEW_HEIGHT / 2f, 0f);
 
         batch = new SpriteBatch();
-        // Personnages fixes en attendant l'écran de choix : J1 chevalier, J2 lancier.
-        FighterView view1 = createFighter(PlayerId.P1, "spawn_p1", true, Knight::new, "knight", "colour1");
+        FighterView view1 = createFighter(PlayerId.P1, "spawn_p1", true);
         knight1 = view1.fighter();
         knight1Controller = new KeyController(game.getKeyBindings(), PlayerId.P1);
-        FighterView view2 = createFighter(PlayerId.P2, "spawn_p2", false, Spearman::new, "spearman", "colour2");
+        FighterView view2 = createFighter(PlayerId.P2, "spawn_p2", false);
         knight2 = view2.fighter();
         fighterViews = List.of(view1, view2);
         knight2Controller = new KeyController(game.getKeyBindings(), PlayerId.P2);
-        overlay = new MatchOverlay(game, map);
+        overlay = new MatchOverlay(game, map, series);
         gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
                 arena.getSolids(), arena.getDeathZones(), arenaWidth);
         decor = new DecorEffects(map, choice, overlay.getGoals());
@@ -129,22 +139,19 @@ public class GameScreen implements Screen {
     }
 
     /**
-     * Seul endroit où un personnage concret est nommé : le modèle et sa vue naissent ensemble.
+     * Le modèle et sa vue naissent ensemble, avec la classe choisie par le joueur.
      * Le point Tiled fournit la position : aucune abscisse de départ n'est dupliquée ici.
-     * @param player joueur qui contrôle ce combattant (sert à la teinte de victoire)
+     * @param player joueur qui contrôle ce combattant (classe, couleur et teinte de victoire)
      * @param spawnName nom du point d'apparition dans le calque « zones »
      * @param facingRight orientation de départ
-     * @param factory constructeur du personnage, par exemple {@code Knight::new}
-     * @param character dossier des sprites du personnage dans assets/characters
-     * @param colour dossier de couleur des sprites
      * @return le combattant associé à son joueur et à son renderer
      */
-    private FighterView createFighter(PlayerId player, String spawnName, boolean facingRight,
-                                      FighterFactory factory, String character, String colour) {
+    private FighterView createFighter(PlayerId player, String spawnName, boolean facingRight) {
         MapObject spawn = map.getLayers().get("zones").getObjects().get(spawnName);
         MapProperties props = spawn.getProperties();
-        Fighter fighter = factory.create(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
-        return new FighterView(player, fighter, new SpriteSheetRenderer(character, colour, fighter.getStats()));
+        FighterClass type = setup.getFighter(player);
+        Fighter fighter = type.create(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
+        return new FighterView(player, fighter, new SpriteSheetRenderer(type, player, fighter.getStats()));
     }
 
     /** Joue les pas et les débuts d'attaque de chaque combattant, à gauche ou à droite selon sa position. */
@@ -159,12 +166,6 @@ public class GameScreen implements Screen {
     /** @return position stéréo d'une abscisse du monde : -1 au bord gauche de l'écran, 1 au bord droit */
     private float panOf(float worldX) {
         return (worldX - camera.position.x) / (VIEW_WIDTH / 2f);
-    }
-
-    /** Fabrique d'un personnage concret : la signature commune aux constructeurs de Knight et Spearman. */
-    @FunctionalInterface
-    private interface FighterFactory {
-        Fighter create(float x, float y, boolean facingRight, Arena arena);
     }
 
     /** Un combattant, le joueur qui le contrôle et le renderer qui sait le dessiner. */

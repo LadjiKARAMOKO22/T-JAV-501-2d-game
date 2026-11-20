@@ -7,7 +7,9 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.thronerush.config.GameConfig;
 import com.thronerush.model.AttackHeight;
 import com.thronerush.model.Fighter;
+import com.thronerush.model.FighterClass;
 import com.thronerush.model.FighterStats;
+import com.thronerush.model.PlayerId;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -17,9 +19,10 @@ import java.util.Map;
  * Les durées qui dépendent du modèle (roulade, tempo des coups) viennent de ses {@link FighterStats}.
  */
 public class SpriteSheetRenderer implements FighterRenderer {
-    private static final int FRAME_WIDTH = 120;
-    private static final int FRAME_HEIGHT = 80;
-    private static final float FRAME_DURATION = 0.1f;
+    /** Découpage des planches du pack FreeKnight, partagé avec l'aperçu de l'écran de choix des classes. */
+    public static final int FRAME_WIDTH = 120;
+    public static final int FRAME_HEIGHT = 80;
+    public static final float FRAME_DURATION = 0.1f;
 
     private final Texture idleSheet;
     private final Texture runSheet;
@@ -53,12 +56,12 @@ public class SpriteSheetRenderer implements FighterRenderer {
     private final String folder;
 
     /**
-     * @param character dossier du personnage dans assets/characters : "fighter", "spearman"…
-     * @param colour dossier de couleur : "colour1" pour J1, "colour2" pour J2
+     * @param type classe du personnage, qui donne son dossier de sprites
+     * @param player joueur qui le contrôle, qui donne sa couleur
      * @param stats caractéristiques du combattant dessiné, pour caler la roulade et les coups sur le modèle
      */
-    public SpriteSheetRenderer(String character, String colour, FighterStats stats) {
-        folder = "characters/" + character + "/" + colour + "/";
+    public SpriteSheetRenderer(FighterClass type, PlayerId player, FighterStats stats) {
+        folder = folderOf(type, player);
         idleSheet = new Texture(folder + "_Idle.png");
         TextureRegion[] frames = TextureRegion.split(idleSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         idle = new Animation<>(FRAME_DURATION, frames);
@@ -99,6 +102,14 @@ public class SpriteSheetRenderer implements FighterRenderer {
         loadAttack(AttackHeight.MID, "_AttackNoMovement.png", stats.attackFrameDuration());
         loadAttack(AttackHeight.LOW, "_CrouchAttack.png", stats.attackFrameDuration());
 
+    }
+
+    /**
+     * @return dossier des planches d'une classe dans la couleur d'un joueur, terminé par « / » :
+     *         colour1 pour J1, colour2 pour J2
+     */
+    public static String folderOf(FighterClass type, PlayerId player) {
+        return "characters/" + type.getId() + "/" + player.select("colour1", "colour2") + "/";
     }
 
     /**

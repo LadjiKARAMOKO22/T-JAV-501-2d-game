@@ -56,11 +56,15 @@ public class VictoryCinematic {
     private float startX = Float.NaN;
     private float startY;
 
-    public VictoryCinematic(PlayerId winner) {
+    /**
+     * @param winner joueur arrivé sur son trône
+     * @param subtitle texte tapé lettre à lettre sous « VICTOIRE ! » (manche gagnée ou match gagné)
+     */
+    public VictoryCinematic(PlayerId winner, String subtitle) {
         this.winner = winner;
         this.color = new Color(Palette.of(winner));
         this.celebration = new Celebration(UI_W, UI_H, color).interval(0.35f);
-        this.subtitle = "JOUEUR " + winner.getNumber() + " PREND LE TRONE";
+        this.subtitle = subtitle;
     }
 
     public PlayerId getWinner() {
