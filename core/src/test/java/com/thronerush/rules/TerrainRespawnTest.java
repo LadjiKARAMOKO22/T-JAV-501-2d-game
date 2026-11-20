@@ -11,9 +11,11 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import com.thronerush.model.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Vérifications des ressources réelles : surfaces de castle.tmx et planches de mort des deux couleurs. */
+/** Vérifications des ressources réelles : surfaces et trous des trois maps, planches de mort des deux couleurs. */
 class TerrainRespawnTest {
     /** @return dossier des ressources, depuis le répertoire Gradle core ou la racine du dépôt. */
     private Path assets() {
@@ -49,13 +51,19 @@ class TerrainRespawnTest {
         return result;
     }
 
-    /** Le placement trouve un support sur chacun des sept écrans, pour les deux directions d'objectif. */
-    @Test void realCastleAllowsSafeRespawnsOnEveryScreen() throws Exception {
+    /**
+     * Sur chaque map, le placement trouve un support sur chacun des sept écrans, pour les deux
+     * directions d'objectif, sans jamais poser le réapparu dans un trou mortel.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"castle", "crypte", "donjon"})
+    void realMapsAllowSafeRespawnsOnEveryScreen(String map) throws Exception {
         Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                .parse(assets().resolve("maps/castle.tmx").toFile());
+                .parse(assets().resolve("maps/" + map + ".tmx").toFile());
         List<Box> solids = boxes(document, "collisions", "solide");
         List<Box> hazards = boxes(document, "zones", "mort");
-        assertFalse(solids.isEmpty()); assertTrue(hazards.isEmpty()); // fosses du château sans zone de mort
+        assertFalse(solids.isEmpty());
+        assertFalse(hazards.isEmpty(), "chaque niveau a des trous mortels");
         for (int screen = -3; screen <= 3; screen++) {
             for (PlayerId killer : PlayerId.values()) {
                 float center = Match.screenCenterX(screen);
@@ -68,7 +76,7 @@ class TerrainRespawnTest {
                         killer.opponent(), AttackHeight.MID, AttackHeight.MID));
                 gameplay.update(1f);
                 Knight returning = killer == PlayerId.P1 ? b : a;
-                assertFalse(returning.isDead(), "écran=" + screen + " prioritaire=" + killer);
+                assertFalse(returning.isDead(), map + " écran=" + screen + " prioritaire=" + killer);
                 assertEquals(screen, Match.screenIndexAt(returning.getX()));
                 for (Box solid : solids) assertFalse(returning.getHurtbox().overlaps(solid));
                 for (Box hazard : hazards) assertFalse(returning.getHurtbox().overlaps(hazard));
