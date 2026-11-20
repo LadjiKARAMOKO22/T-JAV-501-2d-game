@@ -4,15 +4,19 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.utils.Disposable;
 import com.thronerush.config.GameConfig;
-import com.thronerush.model.Knight;
 import com.thronerush.model.AttackHeight;
+import com.thronerush.model.Fighter;
+import com.thronerush.model.FighterStats;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Dessine un chevalier animé à partir d'une planche de sprites FreeKnight. */
-public class KnightRenderer implements Disposable {
+/**
+ * Dessine un combattant animé à partir de ses planches de sprites (cellules 120x80, une ligne par animation).
+ * Sert à tout personnage dont le dossier suit le découpage du pack FreeKnight : chevalier, lancier…
+ * Les durées qui dépendent du modèle (roulade, tempo des coups) viennent de ses {@link FighterStats}.
+ */
+public class SpriteSheetRenderer implements FighterRenderer {
     private static final int FRAME_WIDTH = 120;
     private static final int FRAME_HEIGHT = 80;
     private static final float FRAME_DURATION = 0.1f;
@@ -26,6 +30,9 @@ public class KnightRenderer implements Disposable {
     /** Mort sans déplacement : son mouvement ne doit pas contredire la position du modèle. */
     private final Texture deathSheet;
     private final Animation<TextureRegion> death;
+    /** Choc de parade : sans déplacement, affiché pendant le blocage décidé par le modèle. */
+    private final Texture hitSheet;
+    private final Animation<TextureRegion> hit;
     private long renderedLife;
 
 
@@ -42,77 +49,92 @@ public class KnightRenderer implements Disposable {
     private final Map<AttackHeight, Texture> attackSheets = new EnumMap<>(AttackHeight.class);
     private final Map<AttackHeight, Animation<TextureRegion>> attacks = new EnumMap<>(AttackHeight.class);
 
-    /** @param colour dossier de couleur : "colour1" pour J1, "colour2" pour J2 */
-    public KnightRenderer(String colour) {
-        idleSheet = new Texture("characters/knight/" + colour + "/_Idle.png");
+    /** Dossier des planches de ce personnage dans cette couleur, terminé par « / ». */
+    private final String folder;
+
+    /**
+     * @param character dossier du personnage dans assets/characters : "fighter", "spearman"…
+     * @param colour dossier de couleur : "colour1" pour J1, "colour2" pour J2
+     * @param stats caractéristiques du combattant dessiné, pour caler la roulade et les coups sur le modèle
+     */
+    public SpriteSheetRenderer(String character, String colour, FighterStats stats) {
+        folder = "characters/" + character + "/" + colour + "/";
+        idleSheet = new Texture(folder + "_Idle.png");
         TextureRegion[] frames = TextureRegion.split(idleSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         idle = new Animation<>(FRAME_DURATION, frames);
         idle.setPlayMode(Animation.PlayMode.LOOP);
 
-        runSheet = new Texture("characters/knight/" + colour + "/_Run.png");
+        runSheet = new Texture(folder + "_Run.png");
         TextureRegion[] runFrames = TextureRegion.split(runSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         run = new Animation<>(FRAME_DURATION, runFrames);
         run.setPlayMode(Animation.PlayMode.LOOP);
 
-        crouchSheet = new Texture("characters/knight/" + colour + "/_CrouchFull.png");
+        crouchSheet = new Texture(folder + "_CrouchFull.png");
         TextureRegion[] crouchFrames = TextureRegion.split(crouchSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         crouch = new Animation<>(FRAME_DURATION, crouchFrames);
         crouch.setPlayMode(Animation.PlayMode.NORMAL);
 
-        rollSheet = new Texture("characters/knight/" + colour + "/_Roll.png");
+        rollSheet = new Texture(folder + "_Roll.png");
         TextureRegion[] rollFrames = TextureRegion.split(rollSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
-        roll = new Animation<>(GameConfig.ROLL_DURATION / rollFrames.length, rollFrames);
+        roll = new Animation<>(stats.rollDuration() / rollFrames.length, rollFrames);
         roll.setPlayMode(Animation.PlayMode.NORMAL);
 
-        jumpSheet = new Texture("characters/knight/" + colour + "/_Jump.png");
+        jumpSheet = new Texture(folder + "_Jump.png");
         TextureRegion[] jumpFrames = TextureRegion.split(jumpSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         jump = new Animation<>(FRAME_DURATION, jumpFrames);
         jump.setPlayMode(Animation.PlayMode.NORMAL);
 
-        fallSheet = new Texture("characters/knight/" + colour + "/_JumpFallInbetween.png");
+        fallSheet = new Texture(folder + "_JumpFallInbetween.png");
         TextureRegion[] fallFrames = TextureRegion.split(fallSheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
         fall = new Animation<>(FRAME_DURATION, fallFrames);
         fall.setPlayMode(Animation.PlayMode.NORMAL);
-        deathSheet = new Texture("characters/knight/" + colour + "/_DeathNoMovement.png");
+        deathSheet = new Texture(folder + "_DeathNoMovement.png");
         death = new Animation<>(FRAME_DURATION, TextureRegion.split(deathSheet, FRAME_WIDTH, FRAME_HEIGHT)[0]);
         death.setPlayMode(Animation.PlayMode.NORMAL); // La dernière image reste affichée, sans boucle.
-        // Même découpage que les animations existantes, avec la durée partagée du combat.
-        loadAttack(colour, AttackHeight.HIGH, "_Attack2NoMovement.png");
-        loadAttack(colour, AttackHeight.MID, "_AttackNoMovement.png");
-        loadAttack(colour, AttackHeight.LOW, "_CrouchAttack.png");
+        hitSheet = new Texture(folder + "_Hit.png");
+        hit = new Animation<>(FRAME_DURATION, TextureRegion.split(hitSheet, FRAME_WIDTH, FRAME_HEIGHT)[0]);
+        hit.setPlayMode(Animation.PlayMode.NORMAL);
+        // Même découpage que les animations existantes, au tempo de coup du personnage.
+        loadAttack(AttackHeight.HIGH, "_Attack2NoMovement.png", stats.attackFrameDuration());
+        loadAttack(AttackHeight.MID, "_AttackNoMovement.png", stats.attackFrameDuration());
+        loadAttack(AttackHeight.LOW, "_CrouchAttack.png", stats.attackFrameDuration());
 
     }
 
     /**
-     * Dessine le chevalier, pieds posés sur sa position (bas de l'image, centre horizontal).
+     * Dessine le combattant, pieds posés sur sa position (bas de l'image, centre horizontal).
      * Choisit l'animation selon son mouvement et le retourne s'il regarde à gauche.
      */
-    public void draw(SpriteBatch batch, float delta, Knight knight) {
+    @Override
+    public void draw(SpriteBatch batch, float delta, Fighter fighter) {
         // Une mort et une réapparition peuvent survenir entre deux dessins (grand delta).
         // La génération de vie réinitialise alors aussi l'ancienne animation de repos.
-        if (renderedLife != knight.getLifeSequence()) {
-            renderedLife = knight.getLifeSequence();
+        if (renderedLife != fighter.getLifeSequence()) {
+            renderedLife = fighter.getLifeSequence();
             currentAnimation = null;
             stateTime = 0f;
         }
         Animation<TextureRegion> animation;
         // L'attaque verrouille les actions : son animation est donc prioritaire.
-        if (knight.isDead()) {
+        if (fighter.isDead()) {
             animation = death;
-        } else if (knight.isAttacking()) {
-            animation = attacks.get(knight.getAttackHeight());
-        } else if (knight.isRolling()) {
+        } else if (fighter.isParryBlocked()) {
+            // La parade annule le coup et bloque les commandes : le choc reste affiché jusqu'au déblocage.
+            animation = hit;
+        } else if (fighter.isAttacking()) {
+            animation = attacks.get(fighter.getAttackHeight());
+        } else if (fighter.isRolling()) {
             animation = roll;
         } 
-        else if (knight.isRising()) {
+        else if (fighter.isRising()) {
             animation = jump;
         }
-        else if (knight.isFalling()) {
+        else if (fighter.isFalling()) {
             animation = fall;
         }
-        else if (knight.isCrouching()) {
+        else if (fighter.isCrouching()) {
             animation = crouch;
-        } else if (knight.isMoving()) {
+        } else if (fighter.isMoving()) {
             animation = run;
         } else {
             animation = idle;
@@ -125,17 +147,17 @@ public class KnightRenderer implements Disposable {
         }
         // Une seule horloge pour le coup : pas de dérive du rendu, même en pause.
         // Les mouvements existants gardent leur propre temps d'animation.
-        if (knight.isDead()) stateTime = knight.getDeathElapsed();
-        else if (knight.isAttacking()) stateTime = knight.getAttackElapsed();
+        if (fighter.isDead()) stateTime = fighter.getDeathElapsed();
+        else if (fighter.isAttacking()) stateTime = fighter.getAttackElapsed();
         else stateTime += delta;
         TextureRegion frame = animation.getKeyFrame(stateTime);
-        if (isBlinkedOut(knight)) return;   // l'animation avance quand même pendant le clignotement
+        if (isBlinkedOut(fighter)) return;   // l'animation avance quand même pendant le clignotement
 
-        if (knight.isFacingRight()) {
-            batch.draw(frame, knight.getX() - FRAME_WIDTH / 2f, knight.getY(), FRAME_WIDTH, FRAME_HEIGHT);
+        if (fighter.isFacingRight()) {
+            batch.draw(frame, fighter.getX() - FRAME_WIDTH / 2f, fighter.getY(), FRAME_WIDTH, FRAME_HEIGHT);
         } else {
             // Largeur négative : l'image est dessinée en miroir, vers la gauche depuis x.
-            batch.draw(frame, knight.getX() + FRAME_WIDTH / 2f, knight.getY(), -FRAME_WIDTH, FRAME_HEIGHT);
+            batch.draw(frame, fighter.getX() + FRAME_WIDTH / 2f, fighter.getY(), -FRAME_WIDTH, FRAME_HEIGHT);
         }
     }
 
@@ -144,26 +166,26 @@ public class KnightRenderer implements Disposable {
      * {@link GameConfig#RESPAWN_BLINK_PERIOD} secondes, en commençant visible.
      * Calculé depuis le minuteur du modèle, donc figé pendant la pause.
      */
-    private static boolean isBlinkedOut(Knight knight) {
-        if (!knight.isProtected()) return false;
-        float elapsed = GameConfig.RESPAWN_PROTECTION - knight.getProtectionRemaining();
+    private static boolean isBlinkedOut(Fighter fighter) {
+        if (!fighter.isProtected()) return false;
+        float elapsed = GameConfig.RESPAWN_PROTECTION - fighter.getProtectionRemaining();
         return (int) (elapsed / GameConfig.RESPAWN_BLINK_PERIOD) % 2 == 1;
     }
 
     /**
      * Charge une planche d'attaque avec le découpage existant et vérifie son nombre d'images.
-     * @param colour dossier de couleur du chevalier
      * @param height hauteur qui permettra de retrouver l'animation
      * @param file planche à une ligne de cellules 120 x 80
+     * @param frameDuration durée d'une image : celle du modèle, pour que la lame dessinée suive la hitbox
      */
-    private void loadAttack(String colour, AttackHeight height, String file) {
-        Texture sheet = new Texture("characters/knight/" + colour + "/" + file);
+    private void loadAttack(AttackHeight height, String file, float frameDuration) {
+        Texture sheet = new Texture(folder + file);
         if (sheet.getWidth() != height.getFrameCount() * FRAME_WIDTH || sheet.getHeight() != FRAME_HEIGHT) {
             sheet.dispose();
             throw new IllegalArgumentException("Dimensions de planche incorrectes : " + file);
         }
         TextureRegion[] frames = TextureRegion.split(sheet, FRAME_WIDTH, FRAME_HEIGHT)[0];
-        Animation<TextureRegion> animation = new Animation<>(AttackHeight.FRAME_DURATION, frames);
+        Animation<TextureRegion> animation = new Animation<>(frameDuration, frames);
         animation.setPlayMode(Animation.PlayMode.NORMAL); // un passage, sans boucle
         attackSheets.put(height, sheet);
         attacks.put(height, animation);
@@ -175,7 +197,10 @@ public class KnightRenderer implements Disposable {
         runSheet.dispose();
         crouchSheet.dispose();
         rollSheet.dispose();
+        jumpSheet.dispose();
+        fallSheet.dispose();
         deathSheet.dispose();
+        hitSheet.dispose();
         // Libération des trois nouvelles textures lorsque l'écran de jeu est fermé.
         for (Texture sheet : attackSheets.values()) sheet.dispose();
     }

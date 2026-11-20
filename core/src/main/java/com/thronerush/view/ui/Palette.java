@@ -25,6 +25,6 @@ public final class Palette {
     }
 
     public static Color of(PlayerId player) {
-        return player == PlayerId.P1 ? PLAYER_1 : PLAYER_2;
+        return player.select(PLAYER_1, PLAYER_2);
     }
 }

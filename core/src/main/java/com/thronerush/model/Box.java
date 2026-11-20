@@ -2,7 +2,7 @@ package com.thronerush.model;
 
 /**
  * Rectangle immuable en coordonnées de jeu (origine en bas à gauche), sans LibGDX.
- * Knight expose ces valeurs au debug et au futur combat, sans leur donner de responsabilité graphique.
+ * Un Fighter expose ces valeurs au debug et au futur combat, sans leur donner de responsabilité graphique.
  * Une boîte de largeur ou hauteur nulle est vide ; les dimensions négatives ne sont pas admises.
  */
 public record Box(float x, float y, float width, float height) {

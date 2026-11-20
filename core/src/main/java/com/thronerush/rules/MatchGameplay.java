@@ -4,7 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import com.thronerush.config.GameConfig;
 import com.thronerush.model.Box;
-import com.thronerush.model.Knight;
+import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 
 /**
@@ -15,7 +15,7 @@ import com.thronerush.model.PlayerId;
  */
 public final class MatchGameplay {
     private final Match match;
-    private final Knight first, second;
+    private final Fighter first, second;
     private final List<Box> solids, hazards;
     private final float arenaWidth;
     /** Un ancien événement ne doit pas tuer une nouvelle vie après sa réapparition. */
@@ -29,7 +29,7 @@ public final class MatchGameplay {
      * @param hazards zones de mort Tiled en coordonnées monde
      * @param arenaWidth largeur totale de la carte
      */
-    public MatchGameplay(Match match, Knight first, Knight second, List<Box> solids,
+    public MatchGameplay(Match match, Fighter first, Fighter second, List<Box> solids,
                          List<Box> hazards, float arenaWidth) {
         this.match = match;
         this.first = first;
@@ -48,8 +48,8 @@ public final class MatchGameplay {
     public boolean handleCombat(CombatResult result) {
         if (result.type() != CombatResult.Type.HIT || result.attacker() == null
                 || result.defender() != result.attacker().opponent()) return false;
-        Knight attacker = knight(result.attacker());
-        Knight victim = knight(result.defender());
+        Fighter attacker = knight(result.attacker());
+        Fighter victim = knight(result.defender());
         // Pendant sa seconde de protection après une chute, le réapparu ne peut pas être touché.
         if (attacker.isDead() || victim.isDead() || victim.isProtected()
                 || lastKillAttack[result.attacker().ordinal()] == attacker.getAttackSequence()) return false;
@@ -70,8 +70,8 @@ public final class MatchGameplay {
         constrainProgression();
         if (!match.isRespawnReady() || match.getPriority() == null) return;
         PlayerId player = match.getRespawningPlayer();
-        Knight returning = knight(player);
-        Knight leader = knight(match.getPriority());
+        Fighter returning = knight(player);
+        Fighter leader = knight(match.getPriority());
         Spawn spawn = findSpawn(returning, leader, match.getPriority().getGoalDirection());
         if (spawn != null) {
             returning.respawn(spawn.x(), spawn.y(), spawn.x() < leader.getX());
@@ -100,7 +100,7 @@ public final class MatchGameplay {
             second.constrainTo(left, right);
             return;
         }
-        Knight leader = knight(priority);
+        Fighter leader = knight(priority);
         boolean forwardRight = priority.getGoalDirection() > 0;
         leader.constrainTo(forwardRight ? left : 0f, forwardRight ? arenaWidth : right);
         if (!leader.isDead()) match.followPriority(leader.getX());
@@ -114,7 +114,7 @@ public final class MatchGameplay {
      * @param player identité du joueur
      * @return son unique instance de modèle
      */
-    private Knight knight(PlayerId player) { return player == PlayerId.P1 ? first : second; }
+    private Fighter knight(PlayerId player) { return player.select(first, second); }
 
     /** @return bord gauche de l'écran courant dans le repère de la carte. */
     private float screenLeft() {
@@ -132,7 +132,7 @@ public final class MatchGameplay {
      * @param direction sens d'objectif du prioritaire (+1 ou -1)
      * @return position sûre (x et hauteur des pieds), ou null si aucune place n'est praticable dans cet écran
      */
-    private Spawn findSpawn(Knight returning, Knight leader, int direction) {
+    private Spawn findSpawn(Fighter returning, Fighter leader, int direction) {
         Box old = returning.getHurtbox();
         float offset = old.x() - returning.getX();
         float minimum = screenLeft() + GameConfig.RESPAWN_EDGE_MARGIN - offset;
@@ -174,7 +174,7 @@ public final class MatchGameplay {
      * @param leader adversaire vivant à ne pas superposer
      * @return hauteur des pieds, ou null si aucune surface sûre n'existe à cette abscisse
      */
-    private Float floorAt(float left, Box shape, Knight leader) {
+    private Float floorAt(float left, Box shape, Fighter leader) {
         Box column = new Box(left, 0f, shape.width(), 1f);
         List<Float> tops = solids.stream()
                 .filter(solid -> solid.overlapsHorizontally(column))
@@ -196,7 +196,7 @@ public final class MatchGameplay {
      * @param leader adversaire vivant à ne pas superposer
      * @return true seulement si toute la largeur repose sur des surfaces Tiled compatibles
      */
-    private boolean isSafe(Box body, Knight leader) {
+    private boolean isSafe(Box body, Fighter leader) {
         if (body.overlaps(leader.getHurtbox())) return false;
         for (Box hazard : hazards) if (body.overlaps(hazard)) return false;
         for (Box solid : solids) if (body.overlaps(solid)) return false;

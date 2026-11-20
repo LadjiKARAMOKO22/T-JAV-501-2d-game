@@ -24,9 +24,8 @@ class TwoPlayerControllerTest {
                 throw new UnsupportedOperationException(method.getName());
             });
         try {
-            KeyController p1 = new KeyController(Input.Keys.A, Input.Keys.D, Input.Keys.S, Input.Keys.J, Input.Keys.W);
-            KeyController p2 = new KeyController(Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.DOWN,
-                    Input.Keys.L, Input.Keys.UP, Input.Keys.SPACE, Input.Keys.P);
+            KeyController p1 = new KeyController(KeyBindings.defaults(), PlayerId.P1);
+            KeyController p2 = new KeyController(KeyBindings.defaults(), PlayerId.P2);
             for (AttackHeight height : AttackHeight.values()) {
                 held.clear(); pressed.clear();
                 Knight first = new Knight(2080f, 48f, 48f);
@@ -80,8 +79,8 @@ class TwoPlayerControllerTest {
             apply(p1, first); apply(p2, second);
             assertEquals(AttackHeight.MID, first.getAttackHeight());
             assertEquals(AttackHeight.HIGH, second.getAttackHeight());
-            first.update(AttackHeight.FRAME_DURATION);
-            second.update(2 * AttackHeight.FRAME_DURATION);
+            first.update(Knight.STATS.attackFrameDuration());
+            second.update(2 * Knight.STATS.attackFrameDuration());
             assertNotNull(first.getAttackHitbox());
             assertNotNull(second.getAttackHitbox());
             assertTrue(first.getAttackHitbox().x() >= first.getX());

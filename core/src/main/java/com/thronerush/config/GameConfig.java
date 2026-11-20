@@ -1,14 +1,10 @@
 package com.thronerush.config;
 
-/** Constantes de gameplay partagées par le modèle, les règles et la vue. */
+/**
+ * Constantes de gameplay partagées par le modèle, les règles et la vue.
+ * Les valeurs propres à un personnage (vitesses, boîtes) sont dans {@link com.thronerush.model.FighterStats}.
+ */
 public final class GameConfig {
-    /** Vitesse de course d'un chevalier, en pixels de map par seconde. */
-    public static final float RUN_SPEED = 120f;
-    /** Vitesse de roulé-boulé d'un chevalier, en pixels de map par seconde. */
-    public static final float ROLL_SPEED = 200f;
-    /** Durée d'un roulé-boulé, en secondes. */
-    public static final float ROLL_DURATION = 0.6f;
-
     /** Largeur d'un écran de l'arène, en pixels de map (calque « ecrans » de castle.tmx). */
     public static final float SCREEN_WIDTH = 640f;
     /** Nombre d'écrans de chaque côté de l'écran central 0 : les index vont de -3 à +3. */
@@ -30,8 +26,6 @@ public final class GameConfig {
     /** Durée d'affichage du texte « FIGHT » au début du match, en secondes. */
     public static final float FIGHT_BANNER_DURATION = 1f;
 
-    /** Vitesse de saut d'un chevalier, en pixels de map par seconde. */
-    public static final float JUMP_SPEED = 360f;
     /** Gravité de la physique, en pixels de map par seconde carrée. */
     public static final float GRAVITY = 900f;
     /**
