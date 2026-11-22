@@ -16,17 +16,16 @@ import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.thronerush.config.GameConfig;
+import com.thronerush.config.MapChoice;
 import com.thronerush.input.Controller;
 import com.thronerush.input.command.Command;
 import com.thronerush.model.Arena;
 import com.thronerush.model.Fighter;
 import com.thronerush.model.FighterClass;
 import com.thronerush.model.PlayerId;
-import com.thronerush.rules.CombatLoop;
-import com.thronerush.rules.CombatResolver;
 import com.thronerush.rules.CombatResult;
-import com.thronerush.rules.MatchGameplay;
 import com.thronerush.rules.MatchSetup;
+import com.thronerush.rules.Round;
 import com.thronerush.rules.RoundSeries;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.audio.CombatSounds;
@@ -46,29 +45,29 @@ public class GameScreen implements Screen {
     /** Centre horizontal de l'écran 0 (x de 1920 à 2560 dans la map). */
     private static final float START_X = 2240f;
 
-    /** Calques dessinés derrière les chevaliers : decor_fond, decor_objets, sol. */
+    /** Calques dessinés derrière les combattants : decor_fond, decor_objets, sol. */
     private static final int[] BACK_LAYERS = {0, 1, 2};
-    /** Calque dessiné devant les chevaliers : decor_avant. */
+    /** Calque dessiné devant les combattants : decor_avant. */
     private static final int[] FRONT_LAYERS = {3};
 
     private TiledMap map;
-    /** Décor physique lu dans le calque « collisions », partagé par les deux chevaliers. */
+    /** Décor lu dans les calques « collisions » et « zones », partagé par les deux combattants. */
     private Arena arena;
     private OrthogonalTiledMapRenderer mapRenderer;
     private OrthographicCamera camera;
     private FitViewport viewport;
     private SpriteBatch batch;
-    private Fighter knight1;
-    private Controller knight1Controller;
+    private Fighter fighter1;
+    private Controller controller1;
     /** Instances indépendantes, mais classes et règles strictement communes aux deux joueurs. */
-    private Fighter knight2;
-    private Controller knight2Controller;
+    private Fighter fighter2;
+    private Controller controller2;
     /** Chaque combattant et son renderer, associés à la création : J1 puis J2, dans l'ordre de dessin. */
     private List<FighterView> fighterViews;
 
     private final ThroneRushGame game;
     /** Map choisie dans l'écran de choix de map (fichier .tmx et ambiance). */
-    private final com.thronerush.config.Arena choice;
+    private final MapChoice choice;
     /** Classes choisies par les joueurs avant le match. */
     private final MatchSetup setup;
     /** Score de la série, partagé par toutes les manches du match. */
@@ -79,12 +78,12 @@ public class GameScreen implements Screen {
     private MatchOverlay overlay;
     /** Halos des torches, rayons, brume, portails de victoire, éclairs. */
     private DecorEffects decor;
-    /** Couleur temporaire réutilisée pour teinter les chevaliers pendant la cinématique. */
+    /** Couleur temporaire réutilisée pour teinter les combattants pendant la cinématique. */
     private final Color tint = new Color();
     /** Zones de collision et de coup, affichées avec F1. */
     private DebugBoxRenderer debugBoxes;
     /** Simulation de la manche : combattants, échanges et règles du match. */
-    private CombatLoop combatLoop;
+    private Round round;
     /** Bruits de pas des deux combattants. */
     private FootstepSounds footsteps;
     /** Bruits d'épée : coups dans le vide, touches et parades. */
@@ -101,7 +100,7 @@ public class GameScreen implements Screen {
         this.game = game;
         this.setup = setup;
         this.series = series;
-        this.choice = setup.getArena();
+        this.choice = setup.getMap();
     }
 
     @Override
@@ -119,19 +118,18 @@ public class GameScreen implements Screen {
 
         batch = new SpriteBatch();
         FighterView view1 = createFighter(PlayerId.P1, "spawn_p1", true);
-        knight1 = view1.fighter();
-        knight1Controller = new KeyController(game.getKeyBindings(), PlayerId.P1);
+        fighter1 = view1.fighter();
+        controller1 = new KeyController(game.getKeyBindings(), PlayerId.P1);
         FighterView view2 = createFighter(PlayerId.P2, "spawn_p2", false);
-        knight2 = view2.fighter();
+        fighter2 = view2.fighter();
         fighterViews = List.of(view1, view2);
-        knight2Controller = new KeyController(game.getKeyBindings(), PlayerId.P2);
-        overlay = new MatchOverlay(game, map, series);
-        MatchGameplay gameplay = new MatchGameplay(overlay.getMatch(), knight1, knight2,
-                arena.getSolids(), arena.getDeathZones(), arenaWidth);
-        // Arbitre neuf à chaque manche : aucune mémoire d'impact ne traverse un redémarrage.
-        combatLoop = new CombatLoop(knight1, knight2, new CombatResolver(), arenaWidth, gameplay, this::onCombat);
-        debugBoxes = new DebugBoxRenderer(arena, List.of(knight1, knight2));
-        decor = new DecorEffects(map, choice, overlay.getGoals());
+        controller2 = new KeyController(game.getKeyBindings(), PlayerId.P2);
+        // Après une chute, les pieds réapparaissent à la hauteur du point de spawn de J1, posé sur le sol.
+        float respawnY = spawn("spawn_p1").get("y", Float.class);
+        round = new Round(fighter1, fighter2, arena, arenaWidth, respawnY, series, this::onCombat);
+        overlay = new MatchOverlay(game, round, series);
+        debugBoxes = new DebugBoxRenderer(arena, List.of(fighter1, fighter2));
+        decor = new DecorEffects(map, choice, arena.getGoals());
         footsteps = new FootstepSounds(game.getAudioSettings());
         combatSounds = new CombatSounds(game.getAudioSettings());
         game.getMusic().playMatch();
@@ -146,11 +144,16 @@ public class GameScreen implements Screen {
      * @return le combattant associé à son joueur et à son renderer
      */
     private FighterView createFighter(PlayerId player, String spawnName, boolean facingRight) {
-        MapObject spawn = map.getLayers().get("zones").getObjects().get(spawnName);
-        MapProperties props = spawn.getProperties();
+        MapProperties props = spawn(spawnName);
         FighterClass type = setup.getFighter(player);
         Fighter fighter = type.create(props.get("x", Float.class), props.get("y", Float.class), facingRight, arena);
         return new FighterView(player, fighter, new SpriteSheetRenderer(type, player, fighter.getStats()));
+    }
+
+    /** @return propriétés (x, y) d'un point d'apparition du calque « zones » */
+    private MapProperties spawn(String name) {
+        MapObject spawn = map.getLayers().get(ArenaLoader.ZONES_LAYER).getObjects().get(name);
+        return spawn.getProperties();
     }
 
     /** Joue les pas et les débuts d'attaque de chaque combattant, à gauche ou à droite selon sa position. */
@@ -166,7 +169,7 @@ public class GameScreen implements Screen {
     private void onCombat(CombatResult result) {
         Gdx.app.log("Combat", result.toString());
         // L'échange a lieu entre les deux combattants : le son part de leur milieu.
-        combatSounds.onCombat(result, panOf((knight1.getX() + knight2.getX()) / 2f));
+        combatSounds.onCombat(result, panOf((fighter1.getX() + fighter2.getX()) / 2f));
     }
 
     /** @return position stéréo d'une abscisse du monde : -1 au bord gauche de l'écran, 1 au bord droit */
@@ -191,8 +194,8 @@ public class GameScreen implements Screen {
             readInput();
             // Les deux simulations utilisent le même delta, sous la même condition de pause.
             // Plafonné pour qu'une image trop longue ne fasse pas traverser un solide.
-            combatLoop.advance(Math.min(delta, GameConfig.MAX_FRAME_DELTA));
-            overlay.update(delta, knight1, knight2);
+            round.advance(Math.min(delta, GameConfig.MAX_FRAME_DELTA));
+            overlay.update();
             // Le kill et la transition d'écran peuvent changer la caméra pendant cette mise à jour.
             camera.position.x = overlay.getCameraX();
             camera.update();
@@ -203,11 +206,11 @@ public class GameScreen implements Screen {
 
         // Match gagné : le temps se fige, la cinématique prend la caméra.
         VictoryCinematic victory = overlay.getCinematic();
-        Fighter winnerKnight = null;
+        Fighter winner = null;
         if (victory != null) {
-            winnerKnight = victory.getWinner().select(knight1, knight2);
+            winner = victory.getWinner().select(fighter1, fighter2);
             victory.update(delta);
-            victory.applyCamera(camera, winnerKnight);
+            victory.applyCamera(camera, winner);
             mapRenderer.setView(camera);
             // Le décor continue de vivre pendant la fête.
             ambience.update(delta);
@@ -217,10 +220,10 @@ public class GameScreen implements Screen {
         }
 
         mapRenderer.render(BACK_LAYERS);
-        // Couleur de la map sur le décor, sous les chevaliers qui gardent leurs vraies couleurs.
+        // Couleur de la map sur le décor, sous les combattants qui gardent leurs vraies couleurs.
         ambience.drawGrade(game.getShapes(), camera);
         decor.drawBehind(game.getShapes(), camera);
-        if (victory != null) victory.drawBehindWinner(game.getShapes(), camera, winnerKnight);
+        if (victory != null) victory.drawBehindWinner(game.getShapes(), camera, winner);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -235,24 +238,24 @@ public class GameScreen implements Screen {
 
         mapRenderer.render(FRONT_LAYERS);
         ambience.drawParticles(game.getShapes(), camera);
-        if (victory != null) victory.drawCrown(game.getShapes(), camera, winnerKnight);
+        if (victory != null) victory.drawCrown(game.getShapes(), camera, winner);
         decor.drawFront(game.getShapes(), camera);
         // Après les décors avant pour rester visible, avant que le HUD applique sa propre caméra.
         debugBoxes.draw(game.getShapes(), camera);
         overlay.draw();
     }
 
-    /** Applique au chevalier les commandes produites par son contrôleur. */
+    /** Applique à chaque combattant les commandes produites par son contrôleur. */
     private void readInput() {
         // Les deux listes sont traitées indépendamment : aucune condition liée à l'état de l'autre.
-        applyCommands(knight1Controller, knight1);
-        applyCommands(knight2Controller, knight2);
+        applyCommands(controller1, fighter1);
+        applyCommands(controller2, fighter2);
     }
 
-    /** Applique les intentions d'un contrôleur uniquement au chevalier qui lui est associé. */
-    private void applyCommands(Controller controller, Fighter knight) {
+    /** Applique les intentions d'un contrôleur uniquement au combattant qui lui est associé. */
+    private void applyCommands(Controller controller, Fighter fighter) {
         for (Command command : controller.poll()) {
-            command.execute(knight);
+            command.execute(fighter);
         }
     }
 
@@ -296,14 +299,14 @@ public class GameScreen implements Screen {
         mapRenderer = null;
         map = null;
         arena = null;
-        knight1 = null;
-        knight1Controller = null;
-        knight2 = null;
-        knight2Controller = null;
+        fighter1 = null;
+        controller1 = null;
+        fighter2 = null;
+        controller2 = null;
         fighterViews = null;
         batch = null;
         overlay = null;
-        combatLoop = null;
+        round = null;
         debugBoxes = null;
         decor = null;
     }

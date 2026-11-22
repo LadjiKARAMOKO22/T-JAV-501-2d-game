@@ -23,8 +23,8 @@ public final class CombatResolver {
      * Examine les DEUX directions avant toute consommation de coup : aucun ordre de joueur ne gagne.
      * Même hauteur : les lames doivent se chevaucher. Sinon deux coups corporels valides
      * au même instant produisent aussi une parade. Un seul contact valide donne un vainqueur.
-     * @param first chevalier J1, distinct de J2
-     * @param second chevalier J2
+     * @param first combattant J1, distinct de J2
+     * @param second combattant J2
      * @return décision de cet instant ; NONE si aucun contact nouveau n'est constaté
      */
     public CombatResult resolve(Fighter first, Fighter second) {
@@ -49,7 +49,7 @@ public final class CombatResolver {
                 first.getAttackHeight(), second.getAttackHeight());
         if (type == CombatResult.Type.HIT || type == CombatResult.Type.PARRY) {
             // L'échange est terminé : le coup perdant déjà engagé ne peut pas gagner au sous-pas suivant.
-            // MatchGameplay applique ensuite la conséquence mortelle, en dehors de cet arbitre logique.
+            // DeathRules applique ensuite la conséquence mortelle, en dehors de cet arbitre logique.
             consume(first);
             consume(second);
         }
@@ -57,17 +57,17 @@ public final class CombatResolver {
     }
 
     /**
-     * @param knight attaquant à examiner
+     * @param fighter attaquant à examiner
      * @return sa boîte active existante, sauf si ce numéro de coup a déjà été résolu
      */
-    private Box availableHitbox(Fighter knight) {
-        return Long.valueOf(knight.getAttackSequence()).equals(resolved.get(knight))
-                ? null : knight.getAttackHitbox();
+    private Box availableHitbox(Fighter fighter) {
+        return Long.valueOf(fighter.getAttackSequence()).equals(resolved.get(fighter))
+                ? null : fighter.getAttackHitbox();
     }
 
-    /** @param knight personnage dont le coup engagé est consommé ; ne bloque pas un futur coup. */
-    private void consume(Fighter knight) {
-        if (knight.isAttacking()) resolved.put(knight, knight.getAttackSequence());
+    /** @param fighter personnage dont le coup engagé est consommé ; ne bloque pas un futur coup. */
+    private void consume(Fighter fighter) {
+        if (fighter.isAttacking()) resolved.put(fighter, fighter.getAttackSequence());
     }
 
     /**

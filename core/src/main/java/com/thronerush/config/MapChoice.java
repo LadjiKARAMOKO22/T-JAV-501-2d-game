@@ -5,7 +5,7 @@ package com.thronerush.config;
  * Pour ajouter une map : créer le .tmx dans assets/maps (mêmes calques que castle.tmx), ajouter une ligne ici
  * et lui donner une ambiance dans {@code view.render.ArenaAmbience}.
  */
-public enum Arena {
+public enum MapChoice {
     CHATEAU("CHATEAU", 1, "2 FOSSES ET PLATEFORMES", "maps/castle.tmx"),
     CRYPTE("CRYPTE", 2, "FOSSES ET BRIQUES", "maps/crypte.tmx"),
     DONJON("DONJON", 3, "GRANDES FOSSES ET PLATEFORMES", "maps/donjon.tmx");
@@ -15,7 +15,7 @@ public enum Arena {
     private final String description;
     private final String file;
 
-    Arena(String title, int difficulty, String description, String file) {
+    MapChoice(String title, int difficulty, String description, String file) {
         this.title = title;
         this.difficulty = difficulty;
         this.description = description;

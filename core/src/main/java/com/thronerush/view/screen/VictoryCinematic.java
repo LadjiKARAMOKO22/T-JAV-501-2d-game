@@ -93,7 +93,7 @@ public class VictoryCinematic {
     }
 
     /** Travelling et zoom vers le gagnant, plus une secousse à l'impact du titre. */
-    public void applyCamera(OrthographicCamera camera, Fighter knight) {
+    public void applyCamera(OrthographicCamera camera, Fighter winner) {
         if (Float.isNaN(startX)) {
             startX = camera.position.x;
             startY = camera.position.y;
@@ -101,8 +101,8 @@ public class VictoryCinematic {
         float k = Interpolation.pow3Out.apply(MathUtils.clamp(time / ZOOM_TIME, 0f, 1f));
         camera.zoom = MathUtils.lerp(1f, ZOOM_END, k);
         float halfH = camera.viewportHeight * camera.zoom / 2f;
-        float targetY = MathUtils.clamp(knight.getY() + 40f, halfH, camera.viewportHeight - halfH);
-        camera.position.x = MathUtils.lerp(startX, knight.getX(), k);
+        float targetY = MathUtils.clamp(winner.getY() + 40f, halfH, camera.viewportHeight - halfH);
+        camera.position.x = MathUtils.lerp(startX, winner.getX(), k);
         camera.position.y = MathUtils.lerp(startY, targetY, k);
         float shake = time - (TITLE_AT + TITLE_IN);
         if (shake >= 0f && shake < 0.35f) {
@@ -113,19 +113,19 @@ public class VictoryCinematic {
         camera.update();
     }
 
-    /** Couleur du batch pour un chevalier : le perdant passe dans l'ombre. */
+    /** Couleur du batch pour un combattant : le perdant passe dans l'ombre. */
     public Color tintFor(PlayerId player, Color out) {
         if (player == winner) return out.set(Color.WHITE);
         float k = MathUtils.clamp(time / 0.8f, 0f, 1f);
         return out.set(MathUtils.lerp(1f, 0.35f, k), MathUtils.lerp(1f, 0.35f, k), MathUtils.lerp(1f, 0.45f, k), 1f);
     }
 
-    /** Rayons de gloire tournants derrière le gagnant, en coordonnées monde, avant les chevaliers. */
-    public void drawBehindWinner(ShapeRenderer shapes, OrthographicCamera camera, Fighter knight) {
+    /** Rayons de gloire tournants derrière le gagnant, en coordonnées monde, avant les combattants. */
+    public void drawBehindWinner(ShapeRenderer shapes, OrthographicCamera camera, Fighter winner) {
         float grow = Interpolation.swingOut.apply(MathUtils.clamp((time - 0.2f) / 0.8f, 0f, 1f));
         if (grow <= 0f) return;
-        float cx = knight.getX();
-        float cy = knight.getY() + 22f;
+        float cx = winner.getX();
+        float cy = winner.getY() + 22f;
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
         shapes.setProjectionMatrix(camera.combined);
@@ -153,14 +153,14 @@ public class VictoryCinematic {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     }
 
-    /** Couronne qui tombe sur la tête du gagnant, en coordonnées monde, après les chevaliers. */
-    public void drawCrown(ShapeRenderer shapes, OrthographicCamera camera, Fighter knight) {
+    /** Couronne qui tombe sur la tête du gagnant, en coordonnées monde, après les combattants. */
+    public void drawCrown(ShapeRenderer shapes, OrthographicCamera camera, Fighter winner) {
         if (time < CROWN_START) return;
         float k = MathUtils.clamp((time - CROWN_START) / (CROWN_LAND - CROWN_START), 0f, 1f);
-        float headY = knight.getY() + 44f;
+        float headY = winner.getY() + 44f;
         float bob = k >= 1f ? MathUtils.sin(time * 3f) * 1.5f : 0f;
         float y = MathUtils.lerp(headY + 160f, headY, Interpolation.bounceOut.apply(k)) + bob;
-        float x = Math.round(knight.getX() - 7f);
+        float x = Math.round(winner.getX() - 7f);
         y = Math.round(y);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);

@@ -11,7 +11,7 @@ import com.thronerush.model.Fighter;
 /**
  * Cherche dans l'écran courant une place sûre où faire réapparaître un combattant tué :
  * corps entièrement posé sur le sol ou une marche, hors obstacle, hors zone mortelle et hors de l'adversaire.
- * Ne déplace personne : il propose une position, {@link MatchGameplay} décide de l'appliquer. Java pur, sans LibGDX.
+ * Ne déplace personne : il propose une position, {@link DeathRules} décide de l'appliquer. Java pur, sans LibGDX.
  */
 final class SafeSpawnFinder {
     /** Tolérance pour comparer le dessus d'un solide à la hauteur des pieds. */

@@ -6,13 +6,13 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
-import com.thronerush.config.Arena;
+import com.thronerush.config.MapChoice;
 
 /**
  * Identité visuelle d'une map : teinte des tuiles, dégradé de couleur posé sur le décor
  * et particules d'ambiance (braises, feux follets, poussière).
  * Les maps partagent le même tileset ; c'est cette ambiance qui les distingue.
- * Les chevaliers ne sont pas teintés : le dégradé est dessiné sous eux, les particules par-dessus le décor.
+ * Les combattants ne sont pas teintés : le dégradé est dessiné sous eux, les particules par-dessus le décor.
  */
 public class ArenaAmbience {
     /** Mouvement des particules. */
@@ -34,12 +34,12 @@ public class ArenaAmbience {
     private float time;
 
     /**
-     * @param arena  map dont on veut l'ambiance
+     * @param choice map dont on veut l'ambiance
      * @param width  largeur de la vue où les particules vivent, en pixels de map
      * @param height hauteur de cette vue
      */
-    public ArenaAmbience(Arena arena, float width, float height) {
-        this.look = lookOf(arena);
+    public ArenaAmbience(MapChoice choice, float width, float height) {
+        this.look = lookOf(choice);
         this.width = width;
         this.height = height;
         int n = look.count();
@@ -57,8 +57,8 @@ public class ArenaAmbience {
         }
     }
 
-    private static Look lookOf(Arena arena) {
-        return switch (arena) {
+    private static Look lookOf(MapChoice choice) {
+        return switch (choice) {
             // Torches : pierre réchauffée, lueur orangée au ras du sol, braises qui montent.
             case CHATEAU -> new Look(new Color(1f, 0.86f, 0.70f, 1f),
                     new Color(0.10f, 0.03f, 0.02f, 0.35f), new Color(1f, 0.42f, 0.08f, 0.20f),
@@ -118,7 +118,7 @@ public class ArenaAmbience {
         y[i] = startY;
     }
 
-    /** Dégradé de couleur sur toute la vue de la caméra : à dessiner après le décor, avant les chevaliers. */
+    /** Dégradé de couleur sur toute la vue de la caméra : à dessiner après le décor, avant les combattants. */
     public void drawGrade(ShapeRenderer shapes, OrthographicCamera camera) {
         float left = camera.position.x - camera.viewportWidth / 2f;
         float bottom = camera.position.y - camera.viewportHeight / 2f;

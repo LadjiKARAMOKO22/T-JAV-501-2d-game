@@ -2,7 +2,7 @@ package com.thronerush.input.command;
 
 import com.thronerush.model.Fighter;
 
-/** Fait courir le chevalier à gauche, à droite, ou l'arrête. */
+/** Fait courir le combattant à gauche, à droite, ou l'arrête. */
 public class MoveCommand implements Command {
     private final int direction;
 

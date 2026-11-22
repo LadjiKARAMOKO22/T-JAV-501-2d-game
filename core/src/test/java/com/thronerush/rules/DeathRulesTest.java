@@ -1,6 +1,8 @@
 package com.thronerush.rules;
 
 import java.util.List;
+import java.util.Set;
+import com.thronerush.model.Arena;
 import com.thronerush.model.AttackHeight;
 import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
@@ -10,10 +12,22 @@ import com.thronerush.model.PlayerId;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Scénarios communs aux deux joueurs : conséquences, progression et placement sur un vrai support. */
-class MatchGameplayTest {
+/** Morts à l'épée et par chute, pour les deux joueurs : priorité, délai, placement sur un vrai support, protection. */
+class DeathRulesTest {
     private static final float WIDTH = 4480f;
     private static final List<Box> FLOOR = List.of(new Box(0f, 0f, WIDTH, 48f));
+    private static final RespawnPolicy POLICY = new RespawnPolicy(48f);
+    /**
+     * Écran +2 de castle.tmx (x 3200 à 3840) : son trou va de x = 3520 à 3568,
+     * avec sa zone « mort » de y = 0 à 32.
+     */
+    private static final Arena SCREEN_PLUS_2 = new Arena(
+            List.of(new Box(3200f, 0f, 320f, 48f), new Box(3568f, 0f, 272f, 48f)),
+            List.of(),
+            List.of(new Box(3520f, 0f, 48f, 32f)));
+    /** Bords de réapparition de l'écran +2 : corps à 32 px des bords, donc centre à 42 px. */
+    private static final float LEFT_EDGE = 3242f;
+    private static final float RIGHT_EDGE = 3798f;
 
     /** @param killer auteur ; @return événement synthétique pour isoler les règles de match. */
     private CombatResult hit(PlayerId killer) {
@@ -30,22 +44,22 @@ class MatchGameplayTest {
             Fighter attacker = killer == PlayerId.P1 ? a : b;
             Fighter victim = killer == PlayerId.P1 ? b : a;
             attacker.attack(AttackHeight.MID);
-            MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
-            assertTrue(gameplay.handleCombat(hit(killer)));
+            DeathRules deaths = new DeathRules(match, a, b, FLOOR, List.of(), POLICY);
+            assertTrue(deaths.handleCombat(hit(killer)));
             assertTrue(victim.isDead()); assertFalse(attacker.isDead());
             assertEquals(killer, match.getPriority());
             assertEquals(1f, match.getRespawnRemaining());
-            assertFalse(gameplay.handleCombat(hit(killer)));
+            assertFalse(deaths.handleCombat(hit(killer)));
             assertEquals(1, match.getConsecutiveDeaths(killer.opponent()));
-            gameplay.update(0.999f); assertTrue(victim.isDead());
-            gameplay.update(0.001f); assertFalse(victim.isDead());
+            deaths.update(0.999f); assertTrue(victim.isDead());
+            deaths.update(0.001f); assertFalse(victim.isDead());
             assertNull(match.getRespawningPlayer());
             // Bord de l'écran courant côté trône du tueur, comme au changement d'écran.
             assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), killer, victim), victim.getX());
             assertEquals(victim.getX() < attacker.getX(), victim.isFacingRight());
             long life = victim.getLifeSequence();
-            gameplay.update(4f); assertEquals(life, victim.getLifeSequence());
-            assertFalse(gameplay.handleCombat(hit(killer)));
+            deaths.update(4f); assertEquals(life, victim.getLifeSequence());
+            assertFalse(deaths.handleCombat(hit(killer)));
         }
     }
 
@@ -69,44 +83,7 @@ class MatchGameplayTest {
         assertThrows(IllegalArgumentException.class, () -> Match.respawnDelayFor(0));
     }
 
-    /** Le duel neutre ferme les deux sorties en tenant compte des 20 pixels du corps. */
-    @Test void neutralPlayersCannotLeaveCentralScreenByRunningOrRolling() {
-        Match match = new Match();
-        Fighter a = Fighters.knight(1931f, 48f, 48f, false);
-        Fighter b = Fighters.knight(2549f, 48f, 48f);
-        MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
-        a.move(-1); b.roll(); a.update(1f); b.update(1f);
-        gameplay.constrainProgression();
-        assertEquals(1920f, a.getHurtbox().x());
-        assertEquals(2560f, b.getHurtbox().x() + b.getHurtbox().width());
-        assertNull(match.getPriority()); assertEquals(0, match.getCurrentScreen());
-    }
 
-    /** Seul le prioritaire franchit son bord avant ; le bord arrière reste fermé après transition. */
-    @Test void progressionAndCameraUsePriorityDirectionForBothPlayers() {
-        for (PlayerId player : PlayerId.values()) {
-            Match match = new Match(player);
-            Fighter a = Fighters.knight(2240f, 48f, 48f);
-            Fighter b = Fighters.knight(2240f, 48f, 48f);
-            Fighter leader = player == PlayerId.P1 ? a : b;
-            Fighter other = player == PlayerId.P1 ? b : a;
-            int direction = player.getGoalDirection();
-            MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
-            other.move(direction); other.update(10f);
-            gameplay.constrainProgression();
-            assertEquals(0, Match.screenIndexAt(other.getX()));
-            leader.move(-direction); leader.update(10f);
-            gameplay.constrainProgression();
-            assertEquals(0, match.getCurrentScreen());
-            leader.move(direction); leader.update(6f);
-            gameplay.constrainProgression();
-            assertEquals(direction, match.getCurrentScreen());
-            assertEquals(direction, Match.screenIndexAt(other.getX()));
-            leader.move(-direction); leader.update(10f);
-            gameplay.constrainProgression();
-            assertEquals(direction, match.getCurrentScreen());
-        }
-    }
 
     /** À un bord, un repli sûr derrière vaut mieux qu'une superposition ou une sortie d'écran. */
     @Test void nearEdgeRespawnUsesSafeFallbackAndKeepsWholeBodyInsideMargin() {
@@ -116,8 +93,8 @@ class MatchGameplayTest {
             Fighter b = Fighters.knight(player == PlayerId.P2 ? 1940f : 2200f, 48f, 48f, false);
             Fighter leader = player == PlayerId.P1 ? a : b;
             Fighter returning = player == PlayerId.P1 ? b : a;
-            MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
-            gameplay.handleCombat(hit(player)); gameplay.update(1f);
+            DeathRules deaths = new DeathRules(match, a, b, FLOOR, List.of(), POLICY);
+            deaths.handleCombat(hit(player)); deaths.update(1f);
             assertFalse(returning.isDead());
             Box body = returning.getHurtbox();
             assertTrue(body.x() >= 1952f);
@@ -135,8 +112,8 @@ class MatchGameplayTest {
         List<Box> terrain = List.of(new Box(1920f, 0f, 450f, 48f),
                 new Box(2430f, 0f, 130f, 48f), new Box(2320f, 48f, 40f, 64f));
         List<Box> hazards = List.of(new Box(2430f, 48f, 60f, 32f));
-        MatchGameplay gameplay = new MatchGameplay(match, a, b, terrain, hazards, WIDTH);
-        gameplay.handleCombat(hit(PlayerId.P1)); gameplay.update(1f);
+        DeathRules deaths = new DeathRules(match, a, b, terrain, hazards, POLICY);
+        deaths.handleCombat(hit(PlayerId.P1)); deaths.update(1f);
         assertFalse(b.isDead());
         assertFalse(b.getHurtbox().overlaps(a.getHurtbox()));
         for (Box solid : terrain) assertFalse(b.getHurtbox().overlaps(solid));
@@ -150,13 +127,13 @@ class MatchGameplayTest {
         Fighter a = Fighters.knight(2200f, 48f, 48f);
         Fighter b = Fighters.knight(2230f, 48f, 48f);
         List<Box> narrowSupport = List.of(new Box(2190f, 0f, 20f, 48f));
-        MatchGameplay gameplay = new MatchGameplay(match, a, b, narrowSupport, List.of(), WIDTH);
-        gameplay.handleCombat(hit(PlayerId.P1)); gameplay.update(1f);
+        DeathRules deaths = new DeathRules(match, a, b, narrowSupport, List.of(), POLICY);
+        deaths.handleCombat(hit(PlayerId.P1)); deaths.update(1f);
         assertTrue(b.isDead()); assertTrue(match.isRespawnReady());
         assertEquals(PlayerId.P2, match.getRespawningPlayer());
-        a.move(1); a.update(1f); gameplay.update(0.01f);
+        a.move(1); a.update(1f); deaths.update(0.01f);
         assertFalse(b.isDead()); assertEquals(2200f, b.getX());
-        gameplay.update(1f); assertEquals(1L, b.getLifeSequence());
+        deaths.update(1f); assertEquals(1L, b.getLifeSequence());
     }
 
     /** Les morts ne participent plus au resolver, et une parade n'affecte ni séries ni priorité. */
@@ -164,15 +141,15 @@ class MatchGameplayTest {
         Match match = new Match();
         Fighter a = Fighters.knight(2200f, 48f, 48f);
         Fighter b = Fighters.knight(2230f, 48f, 48f, false);
-        MatchGameplay gameplay = new MatchGameplay(match, a, b, FLOOR, List.of(), WIDTH);
-        assertFalse(gameplay.handleCombat(new CombatResult(CombatResult.Type.PARRY,
+        DeathRules deaths = new DeathRules(match, a, b, FLOOR, List.of(), POLICY);
+        assertFalse(deaths.handleCombat(new CombatResult(CombatResult.Type.PARRY,
                 null, null, AttackHeight.MID, AttackHeight.MID)));
         assertNull(match.getPriority()); assertNull(match.getRespawningPlayer());
         a.attack(AttackHeight.MID); a.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
         b.die();
         assertEquals(CombatResult.Type.NONE, new CombatResolver().resolve(a, b).type());
-        assertFalse(gameplay.handleCombat(hit(PlayerId.P1)));
-        assertFalse(gameplay.handleCombat(hit(PlayerId.P2)));
+        assertFalse(deaths.handleCombat(hit(PlayerId.P1)));
+        assertFalse(deaths.handleCombat(hit(PlayerId.P2)));
         assertEquals(0, match.getConsecutiveDeaths(PlayerId.P2));
     }
 
@@ -190,13 +167,113 @@ class MatchGameplayTest {
         Fighter a = Fighters.knight(4000f, 48f, 48f);
         Fighter b = Fighters.knight(4030f, 48f, 48f, false);
         a.attack(AttackHeight.MID);
-        MatchGameplay gameplay = new MatchGameplay(match, a, b, lastScreen, List.of(), WIDTH);
-        assertTrue(gameplay.handleCombat(hit(PlayerId.P1)));
-        gameplay.update(1f);
+        DeathRules deaths = new DeathRules(match, a, b, lastScreen, List.of(), POLICY);
+        assertTrue(deaths.handleCombat(hit(PlayerId.P1)));
+        deaths.update(1f);
         assertEquals(3, match.getCurrentScreen());
         assertFalse(b.isDead());
         assertEquals(4438f, b.getX());   // corps à 32 px du bord droit (4480)
         assertEquals(96f, b.getY());     // sur la marche du haut
         assertTrue(b.isProtected());
+    }
+
+    /** Match avec la priorité à J1 et la caméra sur l'écran +2. */
+    private static Match onScreenPlus2() {
+        Match match = new Match(PlayerId.P1);
+        match.followPriority(3300f);
+        return match;
+    }
+
+    private static DeathRules fallRules(Match match, Fighter first, Fighter second) {
+        return new DeathRules(match, first, second, SCREEN_PLUS_2.getSolids(), SCREEN_PLUS_2.getDeathZones(), POLICY);
+    }
+
+    @Test void priorityPlayerFallsAndRespawnsAtOnceOnTheSideHeCameFrom() {
+        Match match = onScreenPlus2();
+        Fighter first = Fighters.knight(3544f, 20f, true, SCREEN_PLUS_2);   // dans la zone « mort »
+        Fighter second = Fighters.knight(3700f, 48f, false, SCREEN_PLUS_2);
+        assertEquals(Set.of(PlayerId.P1), fallRules(match, first, second).handleFalls());
+        assertEquals(PlayerId.P2, match.getPriority());
+        assertEquals(2, match.getCurrentScreen());
+        assertEquals(LEFT_EDGE, first.getX(), 0.001f);
+        assertEquals(48f, first.getY(), 0.001f);
+        assertTrue(first.isFacingRight());
+        assertTrue(first.isProtected());
+        assertEquals(3700f, second.getX(), 0.001f);         // le survivant n'est pas déplacé
+        assertFalse(second.isProtected());
+    }
+
+    @Test void opponentFallsAndRespawnsOnHisSideWhilePriorityIsKept() {
+        Match match = onScreenPlus2();
+        Fighter first = Fighters.knight(3300f, 48f, true, SCREEN_PLUS_2);
+        Fighter second = Fighters.knight(3544f, 20f, false, SCREEN_PLUS_2);
+        fallRules(match, first, second).handleFalls();
+        assertEquals(PlayerId.P1, match.getPriority());
+        assertEquals(RIGHT_EDGE, second.getX(), 0.001f);
+        assertFalse(second.isFacingRight());
+        assertTrue(second.isProtected());
+    }
+
+    @Test void fallingThroughTheHoleIsDetectedFrameAfterFrame() {
+        Match match = onScreenPlus2();
+        Fighter first = Fighters.knight(3544f, 48f, true, SCREEN_PLUS_2);   // au-dessus du trou
+        Fighter second = Fighters.knight(3700f, 48f, false, SCREEN_PLUS_2);
+        DeathRules deaths = fallRules(match, first, second);
+        for (int i = 0; i < 60 && match.getPriority() == PlayerId.P1; i++) {
+            first.update(1f / 60f);
+            deaths.handleFalls();
+        }
+        assertEquals(PlayerId.P2, match.getPriority());
+        assertEquals(LEFT_EDGE, first.getX(), 0.001f);
+    }
+
+    @Test void bothFallingRespawnFacingEachOther() {
+        Match match = onScreenPlus2();
+        Fighter first = Fighters.knight(3540f, 20f, true, SCREEN_PLUS_2);
+        Fighter second = Fighters.knight(3548f, 20f, false, SCREEN_PLUS_2);
+        assertEquals(Set.of(PlayerId.P1, PlayerId.P2), fallRules(match, first, second).handleFalls());
+        assertEquals(PlayerId.P1, match.getPriority());      // la mort de J2, traitée en dernier, décide
+        assertEquals(LEFT_EDGE, first.getX(), 0.001f);
+        assertTrue(first.isFacingRight());
+        assertEquals(RIGHT_EDGE, second.getX(), 0.001f);
+        assertFalse(second.isFacingRight());
+        assertTrue(first.isProtected());
+        assertTrue(second.isProtected());
+    }
+
+    @Test void nothingHappensWithoutAFall() {
+        Match match = onScreenPlus2();
+        Fighter first = Fighters.knight(3300f, 48f, true, SCREEN_PLUS_2);
+        Fighter second = Fighters.knight(3700f, 48f, false, SCREEN_PLUS_2);
+        assertTrue(fallRules(match, first, second).handleFalls().isEmpty());
+        assertEquals(3300f, first.getX(), 0.001f);
+        assertEquals(3700f, second.getX(), 0.001f);
+        assertFalse(first.isProtected());
+        assertFalse(second.isProtected());
+    }
+
+    /** Une chute et un coup d'épée donnent la même protection : la règle n'est écrite qu'une fois. */
+    @Test void everyDeathCauseGivesTheSameProtection() {
+        Match fallMatch = onScreenPlus2();
+        Fighter fallen = Fighters.knight(3544f, 20f, false, SCREEN_PLUS_2);
+        fallRules(fallMatch, Fighters.knight(3300f, 48f, true, SCREEN_PLUS_2), fallen).handleFalls();
+
+        Match swordMatch = new Match();
+        Fighter a = Fighters.knight(2200f, 48f, 48f);
+        Fighter slain = Fighters.knight(2230f, 48f, 48f, false);
+        a.attack(AttackHeight.MID);
+        DeathRules deaths = new DeathRules(swordMatch, a, slain, FLOOR, List.of(), POLICY);
+        deaths.handleCombat(hit(PlayerId.P1));
+        deaths.update(1f);
+
+        assertTrue(fallen.isProtected());
+        assertTrue(slain.isProtected());
+        assertEquals(fallen.getProtectionRemaining(), slain.getProtectionRemaining());
+    }
+
+    @Test void rejectsMissingCollaborators() {
+        Fighter a = Fighters.knight(0f, 48f, 48f);
+        assertThrows(IllegalArgumentException.class, () -> new DeathRules(null, a, a, FLOOR, List.of(), POLICY));
+        assertThrows(IllegalArgumentException.class, () -> new DeathRules(new Match(), a, a, FLOOR, List.of(), null));
     }
 }

@@ -8,18 +8,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Vérifie la boucle de combat réellement appelée par GameScreen, sans démarrer OpenGL. */
 class CombatLoopTest {
-    /** Le chemin réellement utilisé en partie transforme HIT en mort et synchronise le délai au sous-pas. */
+    /** Sol plat de toute la carte, sans trou ni trône. */
+    private static final Arena FLOOR = new Arena(List.of(new Box(0f, 0f, 4480f, 48f)), List.of());
+
+    /** Le chemin réellement utilisé en partie (Round) transforme HIT en mort et synchronise le délai au sous-pas. */
     @Test void liveMatchKillsRespawnsAndFreezesDuringPauseForBothPlayers() {
         for (PlayerId killer : PlayerId.values()) {
-            Match match = new Match();
             Fighter first = Fighters.knight(2200f, 48f, 48f);
             Fighter second = Fighters.knight(2230f, 48f, 48f, false);
             Fighter attacker = killer == PlayerId.P1 ? first : second;
             Fighter victim = killer == PlayerId.P1 ? second : first;
-            MatchGameplay gameplay = new MatchGameplay(match, first, second,
-                    List.of(new Box(0f, 0f, 4480f, 48f)), List.of(), 4480f);
             List<CombatResult> events = new ArrayList<>();
-            CombatLoop loop = new CombatLoop(first, second, new CombatResolver(), 4480f, gameplay, events::add);
+            Round loop = new Round(first, second, FLOOR, 4480f, 48f, new RoundSeries(3), events::add);
+            Match match = loop.getMatch();
             attacker.attack(AttackHeight.MID);
             loop.advance(0.1f);
             assertTrue(victim.isDead()); assertEquals(killer, match.getPriority());
@@ -42,12 +43,11 @@ class CombatLoopTest {
     @Test void liveMatchParryDoesNotKillOrGrantPriority() {
         Fighter first = Fighters.knight(2200f, 48f, 48f);
         Fighter second = Fighters.knight(2260f, 48f, 48f, false);
-        Match match = new Match();
-        MatchGameplay gameplay = new MatchGameplay(match, first, second,
-                List.of(new Box(0f, 0f, 4480f, 48f)), List.of(), 4480f);
         first.attack(AttackHeight.MID); second.attack(AttackHeight.MID);
         List<CombatResult> events = new ArrayList<>();
-        new CombatLoop(first, second, new CombatResolver(), 4480f, gameplay, events::add).advance(0.1f);
+        Round round = new Round(first, second, FLOOR, 4480f, 48f, new RoundSeries(3), events::add);
+        round.advance(0.1f);
+        Match match = round.getMatch();
         assertEquals(1, events.size()); assertEquals(CombatResult.Type.PARRY, events.get(0).type());
         assertNull(match.getPriority()); assertNull(match.getRespawningPlayer());
         assertFalse(first.isDead()); assertFalse(second.isDead());

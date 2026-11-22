@@ -22,6 +22,7 @@ import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.input.Action;
 import com.thronerush.view.input.KeyBindings;
 import com.thronerush.view.render.SpriteSheetRenderer;
+import com.thronerush.view.ui.FighterLabel;
 import com.thronerush.view.ui.KeyNames;
 import com.thronerush.view.ui.MenuList;
 import com.thronerush.view.ui.Palette;
@@ -237,9 +238,10 @@ public class FighterSelectScreen extends MenuScreen {
             float tagX = player == PlayerId.P1 ? cellX(index) + 8f : cellX(index) + CELL - 8f;
             UiText.drawCentered(batch, fonts.small(), player.getNumber() + "P", color, tagX, GRID_Y + CELL + 18f);
 
-            UiText.drawCentered(batch, fonts.large(), type.getTitle(), color, centerX, FEET_Y - 14f);
-            UiText.drawCentered(batch, fonts.small(), type.getStrength(), Palette.POSITIVE, centerX, FEET_Y - 48f);
-            UiText.drawCentered(batch, fonts.small(), type.getWeakness(), Palette.NEGATIVE, centerX, FEET_Y - 62f);
+            FighterLabel label = FighterLabel.of(type);
+            UiText.drawCentered(batch, fonts.large(), label.title(), color, centerX, FEET_Y - 14f);
+            UiText.drawCentered(batch, fonts.small(), label.strength(), Palette.POSITIVE, centerX, FEET_Y - 48f);
+            UiText.drawCentered(batch, fonts.small(), label.weakness(), Palette.NEGATIVE, centerX, FEET_Y - 62f);
             UiText.drawCentered(batch, fonts.small(), moveHint, Palette.TEXT_DIM, centerX, 38f);
             UiText.drawCentered(batch, fonts.small(), readyHint, Palette.TEXT_DIM, centerX, 26f);
         }

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
-import com.thronerush.config.Arena;
+import com.thronerush.config.MapChoice;
 import com.thronerush.model.FighterClass;
 import com.thronerush.model.PlayerId;
 
@@ -17,7 +17,7 @@ class MatchSetupTest {
         assertEquals(MatchSetup.DEFAULT_ROUNDS, setup.getRounds());
         assertEquals(FighterClass.KNIGHT, setup.getFighter(PlayerId.P1));
         assertEquals(FighterClass.SPEARMAN, setup.getFighter(PlayerId.P2));
-        assertEquals(Arena.CHATEAU, setup.getArena());
+        assertEquals(MapChoice.CHATEAU, setup.getMap());
     }
 
     @Test
@@ -49,6 +49,6 @@ class MatchSetupTest {
         MatchSetup setup = new MatchSetup();
         assertThrows(IllegalArgumentException.class, () -> setup.setFighter(null, FighterClass.KNIGHT));
         assertThrows(IllegalArgumentException.class, () -> setup.setFighter(PlayerId.P1, null));
-        assertThrows(IllegalArgumentException.class, () -> setup.setArena(null));
+        assertThrows(IllegalArgumentException.class, () -> setup.setMap(null));
     }
 }

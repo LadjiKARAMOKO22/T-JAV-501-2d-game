@@ -46,7 +46,7 @@ public record Box(float x, float y, float width, float height) {
      * est indispensable pour refléter toute la boîte, et pas seulement son coin gauche.
      * @param anchorX axe horizontal autour duquel le sprite est retourné
      * @param anchorY bas de la cellule du sprite, dans les coordonnées réelles du modèle
-     * @param facingRight orientation du chevalier
+     * @param facingRight orientation du combattant
      * @return nouvelle boîte en coordonnées du monde ; la boîte locale reste intacte
      */
     public Box at(float anchorX, float anchorY, boolean facingRight) {

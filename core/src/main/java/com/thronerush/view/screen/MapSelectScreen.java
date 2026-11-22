@@ -16,7 +16,7 @@ import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
-import com.thronerush.config.Arena;
+import com.thronerush.config.MapChoice;
 import com.thronerush.rules.MatchSetup;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.render.ArenaAmbience;
@@ -35,7 +35,7 @@ import com.thronerush.view.ui.UiText;
  * </ul>
  */
 public class MapSelectScreen extends MenuScreen {
-    private static final Arena[] ARENAS = Arena.values();
+    private static final MapChoice[] MAPS = MapChoice.values();
 
     /** Fenêtre d'aperçu, en unités de l'interface. La map y est affichée à l'échelle 1, pixels nets. */
     private static final float PREVIEW_W = 348f;
@@ -50,9 +50,9 @@ public class MapSelectScreen extends MenuScreen {
     private static final String[] DIFFICULTY = {"FACILE", "MOYEN", "DIFFICILE"};
     private static final Color[] DIFFICULTY_COLOR = {Palette.POSITIVE, Color.valueOf("f2c14e"), Palette.NEGATIVE};
 
-    private final TiledMap[] maps = new TiledMap[ARENAS.length];
-    private final float[] mapWidths = new float[ARENAS.length];
-    private final ArenaAmbience[] ambiences = new ArenaAmbience[ARENAS.length];
+    private final TiledMap[] maps = new TiledMap[MAPS.length];
+    private final float[] mapWidths = new float[MAPS.length];
+    private final ArenaAmbience[] ambiences = new ArenaAmbience[MAPS.length];
     private final OrthographicCamera previewCamera = new OrthographicCamera(PREVIEW_W, PREVIEW_H);
     private final Rectangle leftArrow = new Rectangle(PREVIEW_X - 52f, PREVIEW_Y + PREVIEW_H / 2f - 24f, 40f, 48f);
     private final Rectangle rightArrow = new Rectangle(PREVIEW_X + PREVIEW_W + 12f, PREVIEW_Y + PREVIEW_H / 2f - 24f, 40f, 48f);
@@ -71,17 +71,17 @@ public class MapSelectScreen extends MenuScreen {
         super(game, "CHOIX DE LA MAP");
         this.setup = game.getSetup();
         // On repart sur la dernière map jouée, pratique pour enchaîner les parties.
-        current = setup.getArena().ordinal();
+        current = setup.getMap().ordinal();
     }
 
     @Override
     public void show() {
         TmxMapLoader loader = new TmxMapLoader();
-        for (int i = 0; i < ARENAS.length; i++) {
-            maps[i] = loader.load(ARENAS[i].getFile());
+        for (int i = 0; i < MAPS.length; i++) {
+            maps[i] = loader.load(MAPS[i].getFile());
             MapProperties p = maps[i].getProperties();
             mapWidths[i] = p.get("width", Integer.class) * p.get("tilewidth", Integer.class);
-            ambiences[i] = new ArenaAmbience(ARENAS[i], PREVIEW_W, PREVIEW_H);
+            ambiences[i] = new ArenaAmbience(MAPS[i], PREVIEW_W, PREVIEW_H);
         }
         mapRenderer = new OrthogonalTiledMapRenderer(maps[current]);
         super.show();
@@ -110,12 +110,12 @@ public class MapSelectScreen extends MenuScreen {
     }
 
     private void play() {
-        setup.setArena(ARENAS[current]);
+        setup.setMap(MAPS[current]);
         game.startMatch();
     }
 
     private void select(int index) {
-        int next = (index + ARENAS.length) % ARENAS.length;
+        int next = (index + MAPS.length) % MAPS.length;
         nudge = index > current ? 1f : -1f;
         current = next;
         mapRenderer.setMap(maps[current]);
@@ -201,8 +201,8 @@ public class MapSelectScreen extends MenuScreen {
         shapes.setProjectionMatrix(viewport.getCamera().combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         float gap = 14f;
-        float startX = CENTER_X - gap * (ARENAS.length - 1) / 2f;
-        for (int i = 0; i < ARENAS.length; i++) {
+        float startX = CENTER_X - gap * (MAPS.length - 1) / 2f;
+        for (int i = 0; i < MAPS.length; i++) {
             float s = i == current ? 6f : 4f;
             shapes.setColor(i == current ? accent : Palette.TEXT_DIM);
             shapes.rect(Math.round(startX + i * gap - s / 2f), Math.round(PREVIEW_Y - 10f - s / 2f), s, s);
@@ -212,7 +212,7 @@ public class MapSelectScreen extends MenuScreen {
 
     @Override
     protected void drawContent(SpriteBatch batch, float time) {
-        Arena arena = ARENAS[current];
+        MapChoice choice = MAPS[current];
         ArenaAmbience ambience = ambiences[current];
         Color accent = ambience.accent();
 
@@ -224,9 +224,9 @@ public class MapSelectScreen extends MenuScreen {
         UiText.drawCentered(batch, fonts.large(), ">", accent,
                 rightArrow.x + rightArrow.width / 2f + breathe + Math.max(0f, nudge) * 8f, arrowTop);
 
-        UiText.drawCentered(batch, fonts.large(), arena.getTitle(), accent, CENTER_X, PREVIEW_Y - 26f);
-        int d = MathUtils.clamp(arena.getDifficulty(), 1, DIFFICULTY.length) - 1;
-        UiText.drawCentered(batch, fonts.small(), DIFFICULTY[d] + "  -  " + arena.getDescription(),
+        UiText.drawCentered(batch, fonts.large(), choice.getTitle(), accent, CENTER_X, PREVIEW_Y - 26f);
+        int d = MathUtils.clamp(choice.getDifficulty(), 1, DIFFICULTY.length) - 1;
+        UiText.drawCentered(batch, fonts.small(), DIFFICULTY[d] + "  -  " + choice.getDescription(),
                 DIFFICULTY_COLOR[d], CENTER_X, PREVIEW_Y - 56f);
         UiText.drawCentered(batch, fonts.small(), ambience.mood(), Palette.TEXT_DIM, CENTER_X, PREVIEW_Y - 68f);
 

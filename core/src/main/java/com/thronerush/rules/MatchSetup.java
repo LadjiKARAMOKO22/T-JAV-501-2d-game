@@ -4,7 +4,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-import com.thronerush.config.Arena;
+import com.thronerush.config.MapChoice;
 import com.thronerush.model.FighterClass;
 import com.thronerush.model.PlayerId;
 
@@ -20,7 +20,7 @@ public final class MatchSetup {
 
     private final Map<PlayerId, FighterClass> fighters = new EnumMap<>(PlayerId.class);
     private int rounds = DEFAULT_ROUNDS;
-    private Arena arena = Arena.CHATEAU;
+    private MapChoice map = MapChoice.CHATEAU;
 
     /** Réglages par défaut : 3 manches, chevalier contre lancier, au château. */
     public MatchSetup() {
@@ -51,14 +51,14 @@ public final class MatchSetup {
         fighters.put(player, fighterClass);
     }
 
-    public Arena getArena() {
-        return arena;
+    public MapChoice getMap() {
+        return map;
     }
 
-    public void setArena(Arena arena) {
-        if (arena == null) {
+    public void setMap(MapChoice map) {
+        if (map == null) {
             throw new IllegalArgumentException("map obligatoire");
         }
-        this.arena = arena;
+        this.map = map;
     }
 }

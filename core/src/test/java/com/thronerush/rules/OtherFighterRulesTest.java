@@ -31,18 +31,18 @@ class OtherFighterRulesTest {
         assertEquals(PlayerId.P1, result.attacker());
     }
 
-    @Test void matchGameplayKillsAndRespawnsAgainstAnotherFighter() {
+    @Test void deathRulesKillAndRespawnAgainstAnotherFighter() {
         Fighter spear = Fighters.longReach(2200f, 48f, true, ARENA);
         Fighter knight = Fighters.knight(2270f, 48f, false, ARENA);
         Match match = new Match();
-        MatchGameplay gameplay = new MatchGameplay(match, spear, knight, List.of(FLOOR), List.of(), WIDTH);
+        DeathRules deaths = new DeathRules(match, spear, knight, List.of(FLOOR), List.of(), new RespawnPolicy(48f));
         spear.attack(AttackHeight.MID);
         spear.update(1.5f * FighterClass.KNIGHT.getStats().attackFrameDuration());
 
-        assertTrue(gameplay.handleCombat(new CombatResolver().resolve(spear, knight)));
+        assertTrue(deaths.handleCombat(new CombatResolver().resolve(spear, knight)));
         assertTrue(knight.isDead());
         assertEquals(PlayerId.P1, match.getPriority());
-        gameplay.update(1f);
+        deaths.update(1f);
         assertFalse(knight.isDead());
         assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), PlayerId.P1, knight), knight.getX());
     }

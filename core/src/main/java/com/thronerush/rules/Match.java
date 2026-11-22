@@ -6,6 +6,7 @@ import com.thronerush.model.PlayerId;
 /**
  * État d'un match : qui a la priorité, sur quel écran on se trouve, qui réapparaît et qui a gagné.
  * C'est la source de vérité lue par le HUD. Java pur, sans LibGDX.
+ * Hors du paquet {@code rules}, il est en lecture seule : seules les règles le modifient.
  */
 public class Match {
     private PlayerId priority;
@@ -39,8 +40,13 @@ public class Match {
         return (index + GameConfig.SCREENS_PER_SIDE + 0.5f) * GameConfig.SCREEN_WIDTH;
     }
 
+    /** Abscisse du bord gauche d'un écran, dans la map. */
+    public static float screenLeftX(int index) {
+        return screenCenterX(index) - GameConfig.SCREEN_WIDTH / 2f;
+    }
+
     /** Fait avancer les minuteurs du match. Ne fait rien une fois le match terminé. */
-    public void update(float delta) {
+    void update(float delta) {
         if (isOver()) {
             return;
         }
@@ -54,12 +60,12 @@ public class Match {
 
     /**
      * Un joueur meurt en tombant dans un trou : l'adversaire prend la priorité.
-     * Pas de délai : le mort réapparaît dans la même image (voir {@link Referee}).
+     * Pas de délai : le mort réapparaît dans la même image (voir {@link DeathRules#handleFalls}).
      * Un coup d'épée passe, lui, par {@link #registerKill} et son délai de réapparition.
      *
      * @return false si le match est déjà terminé
      */
-    public boolean kill(PlayerId victim) {
+    boolean kill(PlayerId victim) {
         if (victim == null) {
             throw new IllegalArgumentException("victim ne peut pas être null");
         }
@@ -77,17 +83,17 @@ public class Match {
      *         Un recul vers un écran déjà traversé renvoie false, tout comme l'absence de priorité
      *         (duel central avant le premier kill : la caméra reste sur l'écran 0).
      */
-    public boolean followPriority(float priorityKnightX) {
+    boolean followPriority(float leaderX) {
         if (isOver() || priority == null) {
             return false;
         }
         int previous = currentScreen;
-        currentScreen = screenIndexAt(priorityKnightX);
+        currentScreen = screenIndexAt(leaderX);
         return (currentScreen - previous) * priority.getGoalDirection() > 0;
     }
 
     /** Donne la priorité à un joueur (par exemple après avoir tué l'adversaire). */
-    public void givePriority(PlayerId player) {
+    void givePriority(PlayerId player) {
         if (player == null) {
             throw new IllegalArgumentException("player ne peut pas être null");
         }
@@ -97,7 +103,7 @@ public class Match {
     }
 
     /** Lance le compte à rebours de réapparition d'un joueur tué. */
-    public void startRespawn(PlayerId player, float delay) {
+    void startRespawn(PlayerId player, float delay) {
         if (player == null || !Float.isFinite(delay) || delay < 0f) {
             throw new IllegalArgumentException("joueur null ou délai négatif");
         }
@@ -112,7 +118,7 @@ public class Match {
      * @param victim adversaire tué
      * @return true si le kill a été enregistré, false après victoire ou pendant une attente
      */
-    public boolean registerKill(PlayerId killer, PlayerId victim) {
+    boolean registerKill(PlayerId killer, PlayerId victim) {
         if (killer == null || victim != killer.opponent()) {
             throw new IllegalArgumentException("le kill doit concerner deux adversaires");
         }
@@ -147,7 +153,7 @@ public class Match {
      * Acquitte une réapparition : l'expiration seule ne doit pas perdre l'identité du joueur mort.
      * @param player joueur effectivement replacé ; aucun effet s'il ne correspond pas à l'attente
      */
-    public void completeRespawn(PlayerId player) {
+    void completeRespawn(PlayerId player) {
         if (isRespawnReady() && player == respawningPlayer) respawningPlayer = null;
     }
 
@@ -156,7 +162,7 @@ public class Match {
      *
      * @return true si cette arrivée termine le match
      */
-    public boolean reachGoal(PlayerId player) {
+    boolean reachGoal(PlayerId player) {
         if (isOver() || player == null || player != priority) {
             return false;
         }

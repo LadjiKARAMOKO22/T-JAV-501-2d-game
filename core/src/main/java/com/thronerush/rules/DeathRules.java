@@ -1,54 +1,70 @@
 package com.thronerush.rules;
 
+import java.util.EnumSet;
 import java.util.List;
-import com.thronerush.config.GameConfig;
+import java.util.Set;
+
 import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 
 /**
- * Relie les décisions de combat aux chevaliers et au match, sans clavier ni rendu LibGDX.
- * Match conserve priorité, séries et compte à rebours ; ce composant applique les conséquences
- * physiques. La recherche d'une place sûre pour réapparaître est déléguée à {@link SafeSpawnFinder}.
- * La même logique sert aux deux joueurs grâce à PlayerId et à sa direction d'objectif.
+ * Toutes les morts d'une manche, quelle qu'en soit la cause, et les réapparitions qui les suivent.
+ * Java pur, sans LibGDX. C'est le seul endroit qui tue un combattant ou le fait revenir après une mort.
+ *
+ * <table>
+ *   <caption>Règles communes et différences selon la cause</caption>
+ *   <tr><th></th><th>Coup d'épée</th><th>Chute dans un trou</th></tr>
+ *   <tr><td>Priorité</td><td colspan="2">donnée à l'adversaire du mort</td></tr>
+ *   <tr><td>Délai</td><td>1 s, puis +0,5 s par mort d'affilée (3 s au plus)</td><td>aucun</td></tr>
+ *   <tr><td>Placement</td><td>place sûre la plus proche du bord ({@link SafeSpawnFinder})</td>
+ *       <td>bord de l'écran ({@link RespawnPolicy})</td></tr>
+ *   <tr><td>Protection</td><td colspan="2">une seconde, sans attaquer ni être touché</td></tr>
+ * </table>
+ *
+ * La même logique sert aux deux joueurs grâce à {@link PlayerId} et à sa direction d'objectif.
  */
-public final class MatchGameplay {
+final class DeathRules {
     private final Match match;
     private final Fighter first, second;
-    /** Places sûres de réapparition, calculées sur le terrain de la manche. */
+    /** Places sûres après un coup d'épée, calculées sur le terrain de la manche. */
     private final SafeSpawnFinder spawnFinder;
-    private final float arenaWidth;
+    /** Bord de réapparition après une chute. */
+    private final RespawnPolicy respawnPolicy;
     /** Un ancien événement ne doit pas tuer une nouvelle vie après sa réapparition. */
     private final long[] lastKillAttack = {-1L, -1L};
 
     /**
      * @param match source de vérité des règles de partie
-     * @param first chevalier J1
-     * @param second chevalier J2
-     * @param solids obstacles et surfaces Tiled en coordonnées monde
-     * @param hazards zones de mort Tiled en coordonnées monde
-     * @param arenaWidth largeur totale de la carte
+     * @param first combattant J1
+     * @param second combattant J2
+     * @param solids obstacles et surfaces en coordonnées monde
+     * @param hazards zones de mort en coordonnées monde
+     * @param respawnPolicy placement au bord de l'écran, utilisé après une chute
      */
-    public MatchGameplay(Match match, Fighter first, Fighter second, List<Box> solids,
-                         List<Box> hazards, float arenaWidth) {
+    DeathRules(Match match, Fighter first, Fighter second, List<Box> solids, List<Box> hazards,
+               RespawnPolicy respawnPolicy) {
+        if (match == null || first == null || second == null || respawnPolicy == null) {
+            throw new IllegalArgumentException("match, combattants et politique de réapparition obligatoires");
+        }
         this.match = match;
         this.first = first;
         this.second = second;
         this.spawnFinder = new SafeSpawnFinder(solids, hazards);
-        this.arenaWidth = arenaWidth;
+        this.respawnPolicy = respawnPolicy;
     }
 
     /**
-     * Applique uniquement HIT : une parade reste entièrement gérée par le code de combat existant.
-     * @param result décision fraîche du resolver, transmise immédiatement par GameScreen
+     * Mort au coup d'épée. Applique uniquement HIT : une parade reste gérée par la boucle de combat.
+     * @param result décision fraîche du resolver
      * @return true pour un nouveau décès, false pour une parade, un doublon ou un match terminé
      */
-    public boolean handleCombat(CombatResult result) {
+    boolean handleCombat(CombatResult result) {
         if (result.type() != CombatResult.Type.HIT || result.attacker() == null
                 || result.defender() != result.attacker().opponent()) return false;
-        Fighter attacker = knight(result.attacker());
-        Fighter victim = knight(result.defender());
-        // Pendant sa seconde de protection après une chute, le réapparu ne peut pas être touché.
+        Fighter attacker = fighter(result.attacker());
+        Fighter victim = fighter(result.defender());
+        // Pendant sa seconde de protection après une mort, le réapparu ne peut pas être touché.
         if (attacker.isDead() || victim.isDead() || victim.isProtected()
                 || lastKillAttack[result.attacker().ordinal()] == attacker.getAttackSequence()) return false;
         if (!match.registerKill(result.attacker(), result.defender())) return false;
@@ -58,22 +74,55 @@ public final class MatchGameplay {
     }
 
     /**
-     * Avance le délai déjà engagé, puis replace au plus une fois le joueur attendu.
-     * Appel avant l'arbitrage du sous-pas : un kill nouveau ne perd pas rétroactivement son délai.
-     * @param delta secondes non suspendues du sous-pas commun aux deux chevaliers
+     * Mort par chute : le combattant entré dans une zone mortelle réapparaît dans la même image,
+     * au bord de l'écran du prioritaire. Si les deux tombent ensemble, la mort de J2, traitée en dernier,
+     * décide de la priorité.
+     * @return joueurs tombés à cette image, déjà replacés : les règles de progression ne doivent pas les déplacer
      */
-    public void update(float delta) {
+    Set<PlayerId> handleFalls() {
+        Set<PlayerId> fallen = EnumSet.noneOf(PlayerId.class);
+        if (match.isOver()) return fallen;
+        for (PlayerId player : PlayerId.values()) {
+            Fighter fighter = fighter(player);
+            if (!fighter.isDead() && fighter.isInDeathZone()) fallen.add(player);
+        }
+        for (PlayerId player : fallen) match.kill(player);
+        if (fallen.isEmpty()) return fallen;
+
+        PlayerId priority = match.getPriority();
+        Fighter leader = fighter(priority);
+        // Prioritaire mort à l'épée : le tombé reste dans le trou et sera retraité à l'image suivante.
+        if (leader.isDead()) return fallen;
+        match.followPriority(leader.getX());
+        int screen = match.getCurrentScreen();
+        if (fallen.contains(priority.opponent())) {
+            reviveAtEdge(priority.opponent(), priority, screen);
+        }
+        if (fallen.contains(priority)) {
+            // Double chute : le prioritaire revient au bord d'où il vient, face à l'adversaire.
+            reviveAtEdge(priority, priority.opponent(), screen);
+        }
+        return fallen;
+    }
+
+    /**
+     * Avance le délai d'une mort à l'épée, puis replace au plus une fois le joueur attendu.
+     * À appeler après les règles de progression du sous-pas, qui fixent l'écran courant.
+     * @param delta secondes non suspendues du sous-pas commun aux deux combattants
+     */
+    void update(float delta) {
         if (match.isOver()) return;
         match.update(delta);
-        constrainProgression();
         if (!match.isRespawnReady() || match.getPriority() == null) return;
         PlayerId player = match.getRespawningPlayer();
-        Fighter returning = knight(player);
-        Fighter leader = knight(match.getPriority());
-        spawnFinder.find(returning, leader, match.getPriority().getGoalDirection(), screenLeft())
+        Fighter returning = fighter(player);
+        Fighter leader = fighter(match.getPriority());
+        // Le réapparu revient sur l'écran où se trouve le prioritaire vivant.
+        if (!leader.isDead()) match.followPriority(leader.getX());
+        spawnFinder.find(returning, leader, match.getPriority().getGoalDirection(),
+                        Match.screenLeftX(match.getCurrentScreen()))
                 .ifPresent(spawn -> {
-                    returning.respawn(spawn.x(), spawn.y(), spawn.x() < leader.getX());
-                    returning.protect(); // une seconde sans attaquer ni être touché, avec clignotement
+                    revive(returning, spawn.x(), spawn.y(), spawn.x() < leader.getX());
                     match.completeRespawn(player);
                 });
         // Si aucun support sûr n'existe, conserver le mort et l'attente à zéro.
@@ -81,41 +130,25 @@ public final class MatchGameplay {
     }
 
     /** @return true si une expiration de délai doit être observée entre deux sous-pas de combat. */
-    public boolean isWaitingForRespawn() { return match.getRespawningPlayer() != null; }
-
-    /**
-     * Ferme les sorties interdites à partir des bords réels de la hurtbox.
-     * Sans priorité, les deux restent au centre. Avec priorité, seul son sens d'objectif est ouvert.
-     * Après une transition, le nouveau bord arrière devient fermé ; l'adversaire vivant est
-     * ramené dans ce nouvel écran pour rester visible et ne pas contourner les règles par l'arrière.
-     */
-    public void constrainProgression() {
-        float left = screenLeft();
-        float right = Math.min(arenaWidth, left + GameConfig.SCREEN_WIDTH);
-        PlayerId priority = match.getPriority();
-        if (priority == null) {
-            first.constrainTo(left, right);
-            second.constrainTo(left, right);
-            return;
-        }
-        Fighter leader = knight(priority);
-        boolean forwardRight = priority.getGoalDirection() > 0;
-        leader.constrainTo(forwardRight ? left : 0f, forwardRight ? arenaWidth : right);
-        if (!leader.isDead()) match.followPriority(leader.getX());
-        left = screenLeft();
-        right = Math.min(arenaWidth, left + GameConfig.SCREEN_WIDTH);
-        leader.constrainTo(forwardRight ? left : 0f, forwardRight ? arenaWidth : right);
-        knight(priority.opponent()).constrainTo(left, right);
+    boolean isWaitingForRespawn() {
+        return match.getRespawningPlayer() != null;
     }
 
-    /**
-     * @param player identité du joueur
-     * @return son unique instance de modèle
-     */
-    private Fighter knight(PlayerId player) { return player.select(first, second); }
+    /** Replace un tombé au bord de l'écran, côté trône de {@code ahead}, face à lui. */
+    private void reviveAtEdge(PlayerId player, PlayerId ahead, int screen) {
+        Fighter fighter = fighter(player);
+        revive(fighter, RespawnPolicy.respawnX(screen, ahead, fighter), respawnPolicy.getGroundY(),
+                RespawnPolicy.respawnFacingRight(ahead));
+    }
 
-    /** @return bord gauche de l'écran courant dans le repère de la carte. */
-    private float screenLeft() {
-        return Match.screenCenterX(match.getCurrentScreen()) - GameConfig.SCREEN_WIDTH / 2f;
+    /** Toute réapparition après une mort, quelle qu'en soit la cause, donne la même protection. */
+    private static void revive(Fighter fighter, float x, float y, boolean facingRight) {
+        fighter.respawn(x, y, facingRight);
+        fighter.protect();
+    }
+
+    /** @return l'unique instance de modèle de ce joueur */
+    private Fighter fighter(PlayerId player) {
+        return player.select(first, second);
     }
 }

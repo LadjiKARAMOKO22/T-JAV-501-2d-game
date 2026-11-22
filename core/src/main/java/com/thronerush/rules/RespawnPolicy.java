@@ -5,47 +5,53 @@ import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 
 /**
- * Où et comment réapparaît le joueur sans priorité. Java pur, sans LibGDX.
+ * Où réapparaît le joueur sans priorité, après une chute ou quand le prioritaire change d'écran.
+ * Ne décide pas quand : c'est le rôle de {@link DeathRules} et de {@link Referee}. Java pur, sans LibGDX.
  *
  * <p>Il réapparaît toujours au bord de l'écran courant situé du côté du trône du prioritaire,
  * tourné vers lui. Le prioritaire doit donc le battre à nouveau pour passer, au lieu de
  * simplement courir jusqu'au bout de l'arène.
  */
-public class RespawnPolicy {
+final class RespawnPolicy {
     private final float groundY;
 
     /** @param groundY hauteur des pieds à la réapparition (celle des points de spawn de la map) */
-    public RespawnPolicy(float groundY) {
+    RespawnPolicy(float groundY) {
         this.groundY = groundY;
+    }
+
+    /** @return hauteur des pieds à la réapparition */
+    float getGroundY() {
+        return groundY;
     }
 
     /**
      * Abscisse de réapparition : bord de l'écran du côté où avance le prioritaire.
-     * Comme dans MatchGameplay, la marge {@link GameConfig#RESPAWN_EDGE_MARGIN} sépare le bord
+     * Comme dans {@link SafeSpawnFinder}, la marge {@link GameConfig#RESPAWN_EDGE_MARGIN} sépare le bord
      * du corps (et non son centre) du bord de l'écran : sur le dernier écran, il reste devant le trône.
      * @param returning personnage replacé : la largeur de son corps debout dépend de ses stats
      */
-    public static float respawnX(int screenIndex, PlayerId priority, Fighter returning) {
+    static float respawnX(int screenIndex, PlayerId priority, Fighter returning) {
         float halfWidth = GameConfig.SCREEN_WIDTH / 2f - GameConfig.RESPAWN_EDGE_MARGIN
                 - returning.getStats().standingBox().width() / 2f;
         return Match.screenCenterX(screenIndex) + priority.getGoalDirection() * halfWidth;
     }
 
     /** Le réapparu regarde le prioritaire, donc à l'opposé du sens où celui-ci avance. */
-    public static boolean respawnFacingRight(PlayerId priority) {
+    static boolean respawnFacingRight(PlayerId priority) {
         return priority.getGoalDirection() < 0;
     }
 
     /**
      * Replace l'adversaire du prioritaire devant lui, sur l'écran donné.
      *
-     * @param opponent chevalier du joueur qui n'a pas la priorité
+     * @param opponent combattant du joueur qui n'a pas la priorité
      * @param priority joueur qui a la priorité
      * @param screenIndex écran courant du match
      */
-    public void respawnAhead(Fighter opponent, PlayerId priority, int screenIndex) {
+    void respawnAhead(Fighter opponent, PlayerId priority, int screenIndex) {
         if (opponent == null || priority == null) {
-            throw new IllegalArgumentException("chevalier ou priorité null");
+            throw new IllegalArgumentException("combattant ou priorité null");
         }
         opponent.respawn(respawnX(screenIndex, priority, opponent), groundY, respawnFacingRight(priority));
     }

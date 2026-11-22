@@ -5,11 +5,12 @@ import java.util.function.Consumer;
 import com.thronerush.model.Fighter;
 
 /**
- * Boucle de simulation d'une manche : fait avancer les deux combattants, résout leurs échanges
- * et applique les conséquences (recul de parade, kill, réapparition). Java pur, sans LibGDX :
- * l'écran de jeu l'appelle à chaque image, les tests l'appellent sans fenêtre.
+ * Boucle de simulation d'une manche : fait avancer les deux combattants en sous-pas, résout leurs échanges
+ * et applique le recul de parade. Les conséquences sur le match (kill, réapparition, limites d'écran)
+ * sont déléguées à des {@link RoundRules}. Java pur, sans LibGDX : {@link Round} l'appelle à chaque image,
+ * les tests l'appellent sans fenêtre.
  */
-public final class CombatLoop {
+final class CombatLoop {
     /**
      * Sous-pas pendant un échange ou une attente de réapparition. 1/120 s est dix fois plus court
      * qu'une image d'attaque : même un grand delta traverse les fenêtres actives.
@@ -22,8 +23,8 @@ public final class CombatLoop {
     private final Fighter second;
     private final CombatResolver resolver;
     private final float arenaWidth;
-    /** Règles de match, ou null pour simuler le combat seul. */
-    private final MatchGameplay gameplay;
+    /** Règles de match, ou {@link RoundRules#NONE} pour simuler le combat seul. */
+    private final RoundRules rules;
     private final Consumer<CombatResult> events;
 
     /**
@@ -34,25 +35,25 @@ public final class CombatLoop {
      * @param arenaWidth largeur physique de la carte, en pixels
      * @param events reçoit chaque coup et chaque parade une seule fois
      */
-    public CombatLoop(Fighter first, Fighter second, CombatResolver resolver, float arenaWidth,
-                      Consumer<CombatResult> events) {
-        this(first, second, resolver, arenaWidth, null, events);
+    CombatLoop(Fighter first, Fighter second, CombatResolver resolver, float arenaWidth,
+               Consumer<CombatResult> events) {
+        this(first, second, resolver, arenaWidth, RoundRules.NONE, events);
     }
 
     /**
      * Combat et règles de match.
-     * @param gameplay conséquences des coups sur le match, ou null pour tester le combat isolément
+     * @param rules conséquences des coups sur le match
      */
-    public CombatLoop(Fighter first, Fighter second, CombatResolver resolver, float arenaWidth,
-                      MatchGameplay gameplay, Consumer<CombatResult> events) {
-        if (first == null || second == null || resolver == null || events == null) {
-            throw new IllegalArgumentException("combattants, arbitre et destinataire obligatoires");
+    CombatLoop(Fighter first, Fighter second, CombatResolver resolver, float arenaWidth,
+               RoundRules rules, Consumer<CombatResult> events) {
+        if (first == null || second == null || resolver == null || rules == null || events == null) {
+            throw new IllegalArgumentException("combattants, arbitre, règles et destinataire obligatoires");
         }
         this.first = first;
         this.second = second;
         this.resolver = resolver;
         this.arenaWidth = arenaWidth;
-        this.gameplay = gameplay;
+        this.rules = rules;
         this.events = events;
     }
 
@@ -60,14 +61,14 @@ public final class CombatLoop {
      * Simule un temps de jeu non suspendu, découpé en sous-pas si nécessaire.
      * @param delta secondes à simuler, finies et positives ou nulles (0 en pause : rien ne bouge)
      */
-    public void advance(float delta) {
+    void advance(float delta) {
         if (!Float.isFinite(delta) || delta < 0f) throw new IllegalArgumentException("delta invalide");
         float remaining = delta;
         while (remaining > 0f) {
             float step = needsShortStep() ? Math.min(remaining, EXCHANGE_STEP) : remaining;
             first.update(step);
             second.update(step);
-            if (gameplay != null) gameplay.update(step);
+            rules.afterStep(step);
             resolve();
             remaining -= step;
         }
@@ -80,8 +81,7 @@ public final class CombatLoop {
     private boolean needsShortStep() {
         boolean exchange = first.isAttacking() || second.isAttacking()
                 || first.isParryBlocked() || second.isParryBlocked();
-        boolean waiting = gameplay != null && gameplay.isWaitingForRespawn();
-        return exchange || waiting;
+        return exchange || rules.isWaiting();
     }
 
     /** Résout l'échange de ce sous-pas et transmet les coups et parades (ni l'absence de contact, ni l'esquive). */
@@ -91,10 +91,7 @@ public final class CombatLoop {
         boolean parry = result.type() == CombatResult.Type.PARRY;
         if (!hit && !parry) return;
         if (parry) pushApart();
-        if (gameplay != null) {
-            gameplay.handleCombat(result);
-            gameplay.constrainProgression();
-        }
+        rules.afterExchange(result);
         events.accept(result);
     }
 

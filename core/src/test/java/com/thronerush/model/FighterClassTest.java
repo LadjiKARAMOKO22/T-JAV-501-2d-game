@@ -2,7 +2,6 @@ package com.thronerush.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,13 +35,12 @@ class FighterClassTest {
         }
     }
 
-    /** Le texte de l'écran de choix doit dire vrai : le chevalier frappe plus vite, le lancier plus loin. */
-    @Test void selectionTextMatchesTheStats() {
+    /** Le chevalier frappe plus vite, le lancier plus loin : c'est ce qu'annonce l'écran de choix. */
+    @Test void knightIsFasterAndSpearmanReachesFurther() {
         FighterStats knight = FighterClass.KNIGHT.getStats();
         FighterStats spearman = FighterClass.SPEARMAN.getStats();
         assertTrue(knight.attackFrameDuration() < spearman.attackFrameDuration());
         assertTrue(spearman.reach() > knight.reach());
-        assertNotEquals(FighterClass.KNIGHT.getStrength(), FighterClass.SPEARMAN.getStrength());
     }
 
     @Test void idsMatchTheSpriteFolders() {

@@ -26,7 +26,7 @@ public enum PlayerId {
     }
 
     /**
-     * Seul endroit qui associe un joueur à « sa » valeur parmi deux (chevalier, couleur, état…).
+     * Seul endroit qui associe un joueur à « sa » valeur parmi deux (combattant, couleur, état…).
      * @param forP1 valeur du joueur 1
      * @param forP2 valeur du joueur 2
      * @return forP1 pour P1, forP2 pour P2

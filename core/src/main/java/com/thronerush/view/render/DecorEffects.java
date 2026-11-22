@@ -16,7 +16,8 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
-import com.thronerush.config.Arena;
+import com.thronerush.config.MapChoice;
+import com.thronerush.model.Box;
 import com.thronerush.model.PlayerId;
 import com.thronerush.view.ui.Palette;
 
@@ -66,8 +67,8 @@ public class DecorEffects {
     /** Second coup de l'éclair, juste après le premier. */
     private float lightningEcho = -1f;
 
-    public DecorEffects(TiledMap map, Arena arena, Map<PlayerId, Rectangle> goals) {
-        this.style = styleOf(arena);
+    public DecorEffects(TiledMap map, MapChoice choice, Map<PlayerId, Box> goals) {
+        this.style = styleOf(choice);
         mapWidth = map.getProperties().get("width", Integer.class) * map.getProperties().get("tilewidth", Integer.class);
         mapHeight = map.getProperties().get("height", Integer.class) * map.getProperties().get("tileheight", Integer.class);
         findLights(map);
@@ -75,8 +76,9 @@ public class DecorEffects {
         portals = new Rectangle[goals.size()];
         portalColors = new Color[goals.size()];
         int i = 0;
-        for (Map.Entry<PlayerId, Rectangle> goal : goals.entrySet()) {
-            portals[i] = goal.getValue();
+        for (Map.Entry<PlayerId, Box> goal : goals.entrySet()) {
+            Box zone = goal.getValue();
+            portals[i] = new Rectangle(zone.x(), zone.y(), zone.width(), zone.height());
             portalColors[i] = Palette.of(goal.getKey());
             i++;
         }
@@ -90,8 +92,8 @@ public class DecorEffects {
         }
     }
 
-    private static Style styleOf(Arena arena) {
-        return switch (arena) {
+    private static Style styleOf(MapChoice choice) {
+        return switch (choice) {
             case CHATEAU -> new Style(Color.valueOf("ff9a3c"), Color.valueOf("ffd9a0"), Color.valueOf("3a2218"),
                     0.20f, 0.10f, 70f, false);
             case CRYPTE -> new Style(Color.valueOf("63ff9e"), Color.valueOf("b6ffd0"), Color.valueOf("1d3b2b"),
@@ -164,7 +166,7 @@ public class DecorEffects {
         }
     }
 
-    /** Lumières, rayons et portails : après le décor arrière, avant les chevaliers. */
+    /** Lumières, rayons et portails : après le décor arrière, avant les combattants. */
     public void drawBehind(ShapeRenderer shapes, OrthographicCamera camera) {
         float halfW = camera.viewportWidth * camera.zoom / 2f;
         float left = camera.position.x - halfW - 64f;
