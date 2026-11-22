@@ -10,6 +10,11 @@ import com.thronerush.view.ui.UiText;
 /** Menu principal : Jouer, Contrôles, Crédits, Quitter. */
 public class MainMenuScreen extends MenuScreen {
 
+    /**
+     * Prépare le menu principal.
+     *
+     * @param game jeu, qui fournit les ressources partagées et les changements d'écran
+     */
     public MainMenuScreen(ThroneRushGame game) {
         super(game, "THRONE RUSH");
     }
@@ -17,7 +22,8 @@ public class MainMenuScreen extends MenuScreen {
     @Override
     protected MenuList createMenu() {
         return new MenuList(fonts.medium(), CENTER_X, 196f, 32f)
-                .add("JOUER", game::chooseMap)
+                .add("JOUER", game::chooseRounds)
+                .add("PARAMETRES", game::showSettings)
                 .add("CONTROLES", game::showControls)
                 .add("CREDITS", game::showCredits)
                 .add("QUITTER", game::quit);

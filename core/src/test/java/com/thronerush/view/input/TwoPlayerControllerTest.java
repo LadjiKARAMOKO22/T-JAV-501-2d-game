@@ -28,8 +28,8 @@ class TwoPlayerControllerTest {
             KeyController p2 = new KeyController(KeyBindings.defaults(), PlayerId.P2);
             for (AttackHeight height : AttackHeight.values()) {
                 held.clear(); pressed.clear();
-                Knight first = new Knight(2080f, 48f, 48f);
-                Knight second = new Knight(2400f, 48f, 48f, false);
+                Fighter first = Fighters.knight(2080f, 48f, 48f);
+                Fighter second = Fighters.knight(2400f, 48f, 48f, false);
                 assertTrue(first.isFacingRight());
                 assertFalse(second.isFacingRight());
                 assertFalse(second.isMoving());
@@ -51,8 +51,8 @@ class TwoPlayerControllerTest {
             for (int key : new int[]{Input.Keys.UP, Input.Keys.DOWN, Input.Keys.L}) {
                 held.clear(); pressed.clear();
                 held.add(key); pressed.add(key);
-                Knight idle = new Knight(2080f, 48f, 48f);
-                Knight controlled = new Knight(2400f, 48f, 48f, false);
+                Fighter idle = Fighters.knight(2080f, 48f, 48f);
+                Fighter controlled = Fighters.knight(2400f, 48f, 48f, false);
                 apply(p1, idle); apply(p2, controlled);
                 controlled.update(0.1f);
                 assertFalse(idle.isRising());
@@ -64,12 +64,12 @@ class TwoPlayerControllerTest {
             }
             // M n'a aucun rôle d'attaque pour J2.
             held.clear(); pressed.clear(); pressed.add(Input.Keys.M);
-            Knight noAttack = new Knight(2400f, 48f, 48f, false);
+            Fighter noAttack = Fighters.knight(2400f, 48f, 48f, false);
             apply(p2, noAttack);
             assertFalse(noAttack.isAttacking());
             held.clear(); pressed.clear();
-            Knight first = new Knight(2080f, 48f, 48f);
-            Knight second = new Knight(2400f, 48f, 48f, false);
+            Fighter first = Fighters.knight(2080f, 48f, 48f);
+            Fighter second = Fighters.knight(2400f, 48f, 48f, false);
             held.add(Input.Keys.D); held.add(Input.Keys.LEFT);
             apply(p1, first); apply(p2, second);
             first.update(0.1f); second.update(0.1f);
@@ -79,8 +79,8 @@ class TwoPlayerControllerTest {
             apply(p1, first); apply(p2, second);
             assertEquals(AttackHeight.MID, first.getAttackHeight());
             assertEquals(AttackHeight.HIGH, second.getAttackHeight());
-            first.update(Knight.STATS.attackFrameDuration());
-            second.update(2 * Knight.STATS.attackFrameDuration());
+            first.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
+            second.update(2 * FighterClass.KNIGHT.getStats().attackFrameDuration());
             assertNotNull(first.getAttackHitbox());
             assertNotNull(second.getAttackHitbox());
             assertTrue(first.getAttackHitbox().x() >= first.getX());
@@ -96,8 +96,8 @@ class TwoPlayerControllerTest {
 
     /** Les mouvements de J2 réutilisent les commandes et la physique de J1 sans affecter celui-ci. */
     @Test void secondPlayerJumpCrouchAndRollRemainIndependent() {
-        Knight first = new Knight(2080f, 48f, 48f);
-        Knight second = new Knight(2400f, 48f, 48f, false);
+        Fighter first = Fighters.knight(2080f, 48f, 48f);
+        Fighter second = Fighters.knight(2400f, 48f, 48f, false);
         second.jump(); second.update(0.1f);
         assertTrue(second.isRising());
         assertEquals(48f, first.getY());
@@ -111,7 +111,7 @@ class TwoPlayerControllerTest {
     }
 
     /** Exécute uniquement les commandes du contrôleur sur l'instance qui lui est associée. */
-    private void apply(KeyController controller, Knight knight) {
+    private void apply(KeyController controller, Fighter knight) {
         for (Command command : controller.poll()) command.execute(knight);
     }
 }

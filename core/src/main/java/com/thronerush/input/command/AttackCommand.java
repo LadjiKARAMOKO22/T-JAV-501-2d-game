@@ -9,9 +9,15 @@ import com.thronerush.model.Fighter;
  * Le modèle décide si son état permet le coup ; la commande ne connaît pas le rendu.
  */
 public class AttackCommand implements Command {
+    /** Hauteur du coup demandé : elle fixe les timings et la zone touchée. */
     private final AttackHeight height;
 
-    /** @param height hauteur obligatoire pour choisir les timings métier. */
+    /**
+     * Crée une demande d'attaque à la hauteur donnée.
+     *
+     * @param height hauteur obligatoire pour choisir les timings métier
+     * @throws NullPointerException si {@code height} vaut {@code null}
+     */
     public AttackCommand(AttackHeight height) {
         this.height = Objects.requireNonNull(height, "hauteur d'attaque obligatoire");
     }

@@ -16,10 +16,14 @@ import com.thronerush.model.PlayerId;
 
 /** Lit le clavier à chaque image et le traduit en commandes, selon les touches choisies par le joueur. */
 public class KeyController implements Controller {
+    /** Table de touches partagée avec l'écran des contrôles. */
     private final KeyBindings bindings;
+    /** Joueur dont on lit les touches. */
     private final PlayerId player;
 
     /**
+     * Crée le contrôleur clavier d'un joueur.
+     *
      * @param bindings table partagée : une touche changée dans le menu s'applique sans recréer le contrôleur
      * @param player   joueur dont on lit les touches
      */
@@ -54,10 +58,22 @@ public class KeyController implements Controller {
         return commands;
     }
 
+    /**
+     * Indique si la touche d'une action est maintenue.
+     *
+     * @param action action testée
+     * @return {@code true} tant que sa touche est enfoncée
+     */
     private boolean held(Action action) {
         return Gdx.input.isKeyPressed(bindings.keyOf(player, action));
     }
 
+    /**
+     * Indique si la touche d'une action vient d'être pressée, sans répétition.
+     *
+     * @param action action testée
+     * @return {@code true} seulement à l'image où la touche est enfoncée
+     */
     private boolean pressed(Action action) {
         return Gdx.input.isKeyJustPressed(bindings.keyOf(player, action));
     }

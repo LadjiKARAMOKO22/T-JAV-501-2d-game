@@ -8,8 +8,14 @@ import com.thronerush.model.PlayerId;
  * Une entrée par touche, par exemple {@code P1.JUMP = 51}.
  */
 public final class KeyBindingsStore {
+    /** Fichier de préférences LibGDX où sont écrites les touches. */
     private final Preferences preferences;
 
+    /**
+     * Branche la sauvegarde sur un fichier de préférences.
+     *
+     * @param preferences fichier de préférences LibGDX, déjà ouvert
+     */
     public KeyBindingsStore(Preferences preferences) {
         this.preferences = preferences;
     }
@@ -18,6 +24,8 @@ public final class KeyBindingsStore {
      * Les entrées absentes ou invalides gardent leur touche par défaut. On ne lit que les entrées présentes :
      * réappliquer une touche par défaut pourrait reprendre, par échange, une touche sauvegardée ailleurs.
      * Passer par {@link KeyBindings#bind} garantit l'absence de doublon même si le fichier a été modifié à la main.
+     *
+     * @return touches sauvegardées, complétées par les touches par défaut
      */
     public KeyBindings load() {
         KeyBindings bindings = KeyBindings.defaults();
@@ -36,6 +44,11 @@ public final class KeyBindingsStore {
         return bindings;
     }
 
+    /**
+     * Écrit toutes les touches sur le disque.
+     *
+     * @param bindings touches à sauvegarder
+     */
     public void save(KeyBindings bindings) {
         for (PlayerId player : PlayerId.values()) {
             for (Action action : Action.values()) {
@@ -45,6 +58,13 @@ public final class KeyBindingsStore {
         preferences.flush(); // sans flush, rien n'est écrit sur le disque
     }
 
+    /**
+     * Clé d'une touche dans le fichier, par exemple {@code P1.JUMP}.
+     *
+     * @param player joueur concerné
+     * @param action action concernée
+     * @return nom de l'entrée de préférences
+     */
     private static String entry(PlayerId player, Action action) {
         return player.name() + "." + action.name();
     }

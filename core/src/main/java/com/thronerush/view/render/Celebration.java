@@ -12,48 +12,84 @@ import com.badlogic.gdx.math.MathUtils;
  * Utilisée par la cinématique de victoire et par l'écran de victoire.
  */
 public class Celebration {
+    /** Nombre maximal d'étincelles vivantes ; les plus anciennes sont recyclées. */
     private static final int MAX_SPARKS = 900;
+    /** Nombre maximal de fusées en vol. */
     private static final int MAX_ROCKETS = 8;
+    /** Nombre de confettis. */
     private static final int CONFETTI = 140;
+    /** Gravité des étincelles, en pixels par seconde carrée. */
     private static final float GRAVITY = -60f;
 
+    /** Largeur du repère de la fête. */
     private final float width;
+    /** Hauteur du repère de la fête. */
     private final float height;
     /** Couleur dominante (celle du gagnant) ; les autres couleurs l'accompagnent. */
     private final Color main;
+    /** Couleurs tirées au hasard ; l'index 0 est la couleur dominante. */
     private final Color[] colors;
 
     // Étincelles d'explosion.
+    /** Abscisse de chaque étincelle. */
     private final float[] sx = new float[MAX_SPARKS];
+    /** Ordonnée de chaque étincelle. */
     private final float[] sy = new float[MAX_SPARKS];
+    /** Vitesse horizontale de chaque étincelle. */
     private final float[] svx = new float[MAX_SPARKS];
+    /** Vitesse verticale de chaque étincelle. */
     private final float[] svy = new float[MAX_SPARKS];
+    /** Vie restante de chaque étincelle, en secondes ; 0 ou moins = éteinte. */
     private final float[] slife = new float[MAX_SPARKS];
+    /** Durée de vie totale de chaque étincelle, en secondes. */
     private final float[] smax = new float[MAX_SPARKS];
+    /** Index dans {@link #colors} de chaque étincelle. */
     private final int[] scolor = new int[MAX_SPARKS];
+    /** Prochaine case d'étincelle à utiliser, en anneau. */
     private int nextSpark;
 
     // Fusées qui montent avant d'exploser.
+    /** Abscisse de chaque fusée. */
     private final float[] rx = new float[MAX_ROCKETS];
+    /** Ordonnée de chaque fusée. */
     private final float[] ry = new float[MAX_ROCKETS];
+    /** Vitesse verticale de chaque fusée. */
     private final float[] rvy = new float[MAX_ROCKETS];
+    /** Secondes avant l'explosion de chaque fusée. */
     private final float[] rfuse = new float[MAX_ROCKETS];
+    /** {@code true} pour une fusée en vol. */
     private final boolean[] ralive = new boolean[MAX_ROCKETS];
 
     // Confettis qui tombent en tournoyant.
+    /** Abscisse de chaque confetti. */
     private final float[] cx = new float[CONFETTI];
+    /** Ordonnée de chaque confetti. */
     private final float[] cy = new float[CONFETTI];
+    /** Vitesse de chute de chaque confetti. */
     private final float[] cvy = new float[CONFETTI];
+    /** Décalage du tournoiement de chaque confetti, en radians. */
     private final float[] cphase = new float[CONFETTI];
+    /** Index dans {@link #colors} de chaque confetti. */
     private final int[] ccolor = new int[CONFETTI];
 
+    /** Secondes avant la prochaine fusée automatique. */
     private float launchTimer;
+    /** Secondes d'animation écoulées. */
     private float time;
+    /** {@code true} pendant la pluie de confettis. */
     private boolean confettiOn;
+    /** {@code true} tant que des fusées partent automatiquement. */
     private boolean fireworksOn;
     /** Intervalle moyen entre deux fusées. */
     private float launchInterval = 0.45f;
 
+    /**
+     * Prépare une fête sans fusée ni confetti visibles ; les activer avec {@link #fireworks} et {@link #confetti}.
+     *
+     * @param width largeur du repère
+     * @param height hauteur du repère
+     * @param main couleur du gagnant, copiée
+     */
     public Celebration(float width, float height, Color main) {
         this.width = width;
         this.height = height;
@@ -71,24 +107,47 @@ public class Celebration {
         }
     }
 
-    /** Lance ou arrête les fusées automatiques. */
+    /**
+     * Lance ou arrête les fusées automatiques.
+     *
+     * @param on {@code true} pour lancer les fusées
+     * @return cette fête, pour enchaîner les réglages
+     */
     public Celebration fireworks(boolean on) {
         fireworksOn = on;
         return this;
     }
 
-    /** Lance ou arrête la pluie de confettis. */
+    /**
+     * Lance ou arrête la pluie de confettis.
+     *
+     * @param on {@code true} pour lancer les confettis
+     * @return cette fête, pour enchaîner les réglages
+     */
     public Celebration confetti(boolean on) {
         confettiOn = on;
         return this;
     }
 
+    /**
+     * Change le rythme des fusées automatiques.
+     *
+     * @param seconds intervalle moyen entre deux fusées, en secondes
+     * @return cette fête, pour enchaîner les réglages
+     */
     public Celebration interval(float seconds) {
         launchInterval = seconds;
         return this;
     }
 
-    /** Explosion immédiate à la position donnée (pour un impact). */
+    /**
+     * Explosion immédiate à la position donnée (pour un impact).
+     *
+     * @param x abscisse du centre de l'explosion
+     * @param y ordonnée du centre de l'explosion
+     * @param count nombre d'étincelles
+     * @param power vitesse maximale des étincelles, en pixels par seconde
+     */
     public void burst(float x, float y, int count, float power) {
         for (int i = 0; i < count; i++) {
             float angle = MathUtils.random(MathUtils.PI2);
@@ -107,6 +166,7 @@ public class Celebration {
         }
     }
 
+    /** Lance une fusée depuis le bas, si une place est libre. */
     private void launchRocket() {
         for (int i = 0; i < MAX_ROCKETS; i++) {
             if (!ralive[i]) {
@@ -120,6 +180,11 @@ public class Celebration {
         }
     }
 
+    /**
+     * Fait avancer fusées, étincelles et confettis.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     public void update(float delta) {
         time += delta;
         if (fireworksOn) {
@@ -162,7 +227,11 @@ public class Celebration {
         }
     }
 
-    /** Dessine en mélange additif (lumineux). Le projection matrix du ShapeRenderer doit déjà être posé. */
+    /**
+     * Dessine en mélange additif (lumineux). Le projection matrix du ShapeRenderer doit déjà être posé.
+     *
+     * @param shapes pinceau de formes, fermé
+     */
     public void draw(ShapeRenderer shapes) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
