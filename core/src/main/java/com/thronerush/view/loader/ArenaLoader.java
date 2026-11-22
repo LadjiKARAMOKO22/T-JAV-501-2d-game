@@ -38,10 +38,13 @@ public final class ArenaLoader {
     /** Propriété Tiled qui désigne le joueur d'une zone {@value #GOAL}. */
     public static final String GOAL_PLAYER = "joueur";
 
+    /** Fabrique statique : aucune instance. */
     private ArenaLoader() {
     }
 
     /**
+     * Construit le décor d'une map Tiled chargée.
+     *
      * @param map map déjà chargée par TmxMapLoader
      * @return décor lu dans les calques {@value #COLLISION_LAYER} et {@value #ZONES_LAYER}
      * @throws IllegalArgumentException si un des deux calques est absent
@@ -50,6 +53,14 @@ public final class ArenaLoader {
         return fromObjects(layer(map, COLLISION_LAYER).getObjects(), layer(map, ZONES_LAYER).getObjects());
     }
 
+    /**
+     * Cherche un calque obligatoire.
+     *
+     * @param map map Tiled chargée
+     * @param name nom du calque
+     * @return le calque trouvé
+     * @throws IllegalArgumentException si le calque est absent
+     */
     private static MapLayer layer(TiledMap map, String name) {
         MapLayer layer = map.getLayers().get(name);
         if (layer == null) {
@@ -62,7 +73,9 @@ public final class ArenaLoader {
      * Range les rectangles nommés {@value #SOLID}, {@value #PLATFORM}, {@value #DEATH} ou {@value #GOAL},
      * ignore tout le reste.
      * Testable sans fenêtre : les objets peuvent être créés à la main.
+     *
      * @param layers objets d'un ou plusieurs calques
+     * @return arène construite avec les rectangles reconnus
      */
     public static Arena fromObjects(MapObjects... layers) {
         List<Box> solids = new ArrayList<>();

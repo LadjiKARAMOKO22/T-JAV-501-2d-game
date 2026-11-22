@@ -14,12 +14,13 @@ public final class GameConfig {
 
     /** Délai maximal avant la réapparition d'un combattant tué, en secondes. */
     public static final float RESPAWN_DELAY = 3f;
-    /** Premier décès, augmentation par décès consécutif et plafond (RESPAWN_DELAY). */
+    /** Délai de réapparition après un premier décès à l'épée, en secondes. */
     public static final float RESPAWN_INITIAL_DELAY = 1f;
+    /** Délai ajouté par décès consécutif, jusqu'au plafond {@link #RESPAWN_DELAY}, en secondes. */
     public static final float RESPAWN_DELAY_INCREMENT = 0.5f;
     /** Marge entre le corps du réapparu et le bord d'écran où il réapparaît. */
     public static final float RESPAWN_EDGE_MARGIN = 32f;
-    /** Durée pendant laquelle un combattant réapparu après une chute ne peut ni attaquer ni être touché, en secondes. */
+    /** Durée pendant laquelle un combattant réapparu après une mort ne peut ni attaquer ni être touché, en secondes. */
     public static final float RESPAWN_PROTECTION = 1f;
     /** Demi-période du clignotement pendant la protection, en secondes. */
     public static final float RESPAWN_BLINK_PERIOD = 0.1f;
@@ -34,6 +35,7 @@ public final class GameConfig {
      */
     public static final float MAX_FRAME_DELTA = 1f / 30f;
 
+    /** Classe de constantes : aucune instance. */
     private GameConfig() {
     }
 }

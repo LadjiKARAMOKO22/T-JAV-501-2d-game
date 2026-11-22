@@ -16,24 +16,53 @@ import com.thronerush.config.MapChoice;
  */
 public class ArenaAmbience {
     /** Mouvement des particules. */
-    private enum Drift { RISE, FLOAT, FALL }
+    private enum Drift {
+        /** Braises qui montent en ondulant. */
+        RISE,
+        /** Feux follets qui dérivent à l'horizontale, dans le bas de la vue. */
+        FLOAT,
+        /** Poussière qui tombe en ondulant. */
+        FALL
+    }
 
-    /** Réglages d'une ambiance. */
+    /**
+     * Réglages d'une ambiance.
+     *
+     * @param tint teinte multiplicative des tuiles
+     * @param gradeTop couleur du dégradé en haut de la vue
+     * @param gradeBottom couleur du dégradé en bas de la vue
+     * @param particle couleur des particules
+     * @param accent couleur d'accent de la map, pour l'interface
+     * @param drift mouvement des particules
+     * @param count nombre de particules
+     * @param mood courte description de l'ambiance, affichée dans le choix de map
+     */
     private record Look(Color tint, Color gradeTop, Color gradeBottom, Color particle, Color accent,
                         Drift drift, int count, String mood) {
     }
 
+    /** Réglages de la map choisie. */
     private final Look look;
+    /** Largeur de la vue où vivent les particules, en pixels de map. */
     private final float width;
+    /** Hauteur de la vue où vivent les particules, en pixels de map. */
     private final float height;
+    /** Abscisse de chaque particule, relative au bord gauche de la vue. */
     private final float[] x;
+    /** Ordonnée de chaque particule, relative au bas de la vue. */
     private final float[] y;
+    /** Vitesse propre de chaque particule, en pixels par seconde. */
     private final float[] speed;
+    /** Décalage de l'ondulation de chaque particule, en radians. */
     private final float[] phase;
+    /** Taille de chaque particule, 1 ou 2 pixels. */
     private final float[] size;
+    /** Secondes d'animation écoulées, hors pause. */
     private float time;
 
     /**
+     * Crée l'ambiance d'une map et répartit ses particules au hasard dans la vue.
+     *
      * @param choice map dont on veut l'ambiance
      * @param width  largeur de la vue où les particules vivent, en pixels de map
      * @param height hauteur de cette vue
@@ -57,6 +86,12 @@ public class ArenaAmbience {
         }
     }
 
+    /**
+     * Réglages visuels propres à chaque map.
+     *
+     * @param choice map jouée
+     * @return son ambiance
+     */
     private static Look lookOf(MapChoice choice) {
         return switch (choice) {
             // Torches : pierre réchauffée, lueur orangée au ras du sol, braises qui montent.
@@ -74,22 +109,26 @@ public class ArenaAmbience {
         };
     }
 
-    /** @return couleur à poser sur le batch du rendu de map (teinte multiplicative des tuiles) */
+    /** {@return couleur à poser sur le batch du rendu de map (teinte multiplicative des tuiles)} */
     public Color tint() {
         return look.tint();
     }
 
-    /** @return couleur d'accent de la map, pour l'interface */
+    /** {@return couleur d'accent de la map, pour l'interface} */
     public Color accent() {
         return look.accent();
     }
 
-    /** @return courte description de l'ambiance */
+    /** {@return courte description de l'ambiance} */
     public String mood() {
         return look.mood();
     }
 
-    /** Fait vivre les particules ; à ne pas appeler pendant la pause. */
+    /**
+     * Fait vivre les particules ; à ne pas appeler pendant la pause.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     public void update(float delta) {
         time += delta;
         for (int i = 0; i < x.length; i++) {
@@ -113,12 +152,23 @@ public class ArenaAmbience {
         }
     }
 
+    /**
+     * Fait renaître une particule sortie de la vue, à une nouvelle abscisse.
+     *
+     * @param i index de la particule
+     * @param startY ordonnée de départ, juste hors de la vue
+     */
     private void respawn(int i, float startY) {
         x[i] = MathUtils.random(width);
         y[i] = startY;
     }
 
-    /** Dégradé de couleur sur toute la vue de la caméra : à dessiner après le décor, avant les combattants. */
+    /**
+     * Dégradé de couleur sur toute la vue de la caméra : à dessiner après le décor, avant les combattants.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     */
     public void drawGrade(ShapeRenderer shapes, OrthographicCamera camera) {
         float left = camera.position.x - camera.viewportWidth / 2f;
         float bottom = camera.position.y - camera.viewportHeight / 2f;
@@ -128,7 +178,12 @@ public class ArenaAmbience {
         shapes.end();
     }
 
-    /** Particules, en pixels nets, dans la vue de la caméra. */
+    /**
+     * Particules, en pixels nets, dans la vue de la caméra.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     */
     public void drawParticles(ShapeRenderer shapes, OrthographicCamera camera) {
         float left = camera.position.x - camera.viewportWidth / 2f;
         float bottom = camera.position.y - camera.viewportHeight / 2f;
@@ -148,6 +203,12 @@ public class ArenaAmbience {
         shapes.end();
     }
 
+    /**
+     * Active la transparence et ouvre le pinceau de formes dans le repère du monde.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     */
     private static void begin(ShapeRenderer shapes, OrthographicCamera camera) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);

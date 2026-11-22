@@ -11,12 +11,22 @@ package com.thronerush.model;
  * (le compilateur refuse de construire le jeu tant qu'ils manquent).
  */
 public enum FighterClass {
+    /** Chevalier : coup rapide (1/12 s par image), sans recharge, portée moyenne. */
     KNIGHT("knight", FighterStats.of(1f / 12f, 0f, 44f)),
+    /** Lancier : coup lent (1/8 s par image), recharge de 0,45 s, plus grande portée. */
     SPEARMAN("spearman", FighterStats.of(1f / 8f, 0.45f, 55f));
 
+    /** Identifiant stable, aussi nom du dossier des sprites. */
     private final String id;
+    /** Vitesses, tempo, portée et corps de la classe. */
     private final FighterStats stats;
 
+    /**
+     * Associe un identifiant à des stats.
+     *
+     * @param id identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters}
+     * @param stats vitesses, tempo, portée et corps de cette classe
+     */
     FighterClass(String id, FighterStats stats) {
         this.id = id;
         this.stats = stats;
@@ -24,21 +34,23 @@ public enum FighterClass {
 
     /**
      * Crée un combattant de cette classe.
+     *
      * @param x axe horizontal du personnage, lu depuis son point d'apparition
      * @param y bas de la cellule du sprite
      * @param facingRight orientation de départ
      * @param arena décor de la partie
+     * @return nouveau combattant vivant, manipulé ensuite comme un {@link Fighter}
      */
     public Fighter create(float x, float y, boolean facingRight, Arena arena) {
         return new StandardFighter(x, y, facingRight, arena, stats);
     }
 
-    /** @return identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters} */
+    /** {@return identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters}} */
     public String getId() {
         return id;
     }
 
-    /** @return vitesses, tempo, portée et corps de cette classe */
+    /** {@return vitesses, tempo, portée et corps de cette classe} */
     public FighterStats getStats() {
         return stats;
     }

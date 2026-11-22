@@ -31,32 +31,55 @@ import com.thronerush.view.ui.UiText;
  * Le perdant est assombri ; le modèle n'est jamais modifié.
  */
 public class VictoryCinematic {
+    /** Zoom final de la caméra (plus petit = plus proche). */
     private static final float ZOOM_END = 0.58f;
+    /** Durée du travelling et du zoom vers le gagnant, en secondes. */
     private static final float ZOOM_TIME = 1.3f;
+    /** Début de la chute de la couronne, en secondes. */
     private static final float CROWN_START = 0.55f;
+    /** Moment où la couronne se pose, en secondes. */
     private static final float CROWN_LAND = 1.15f;
+    /** Apparition du titre « VICTOIRE ! », en secondes. */
     private static final float TITLE_AT = 0.9f;
+    /** Durée de l'arrivée du titre jusqu'à l'impact, en secondes. */
     private static final float TITLE_IN = 0.35f;
+    /** Début des feux d'artifice et des confettis, en secondes. */
     private static final float FIREWORKS_AT = 1.3f;
+    /** Début du sous-titre tapé lettre à lettre, en secondes. */
     private static final float SUBTITLE_AT = 1.5f;
+    /** Moment à partir duquel le joueur peut passer la cinématique, en secondes. */
     private static final float SKIP_AT = 2.6f;
+    /** Fin automatique de la cinématique, en secondes. */
     private static final float AUTO_END = 7f;
+    /** Hauteur des bandes noires de cinéma. */
     private static final float BAR_HEIGHT = 34f;
+    /** Largeur du repère de l'interface. */
     private static final float UI_W = ThroneRushGame.UI_WIDTH;
+    /** Hauteur du repère de l'interface. */
     private static final float UI_H = ThroneRushGame.UI_HEIGHT;
 
+    /** Joueur arrivé sur son trône. */
     private final PlayerId winner;
+    /** Couleur du gagnant. */
     private final Color color;
+    /** Feux d'artifice et confettis de l'interface. */
     private final Celebration celebration;
+    /** Texte tapé lettre à lettre sous « VICTOIRE ! ». */
     private final String subtitle;
+    /** Secondes écoulées depuis le début de la cinématique. */
     private float time;
+    /** {@code true} une fois l'impact du titre joué (gerbes d'étincelles). */
     private boolean titleImpact;
+    /** {@code true} quand l'écran suivant doit prendre le relais. */
     private boolean finished;
     /** Position de la caméra au moment de la victoire, point de départ du travelling. */
     private float startX = Float.NaN;
+    /** Ordonnée de la caméra au moment de la victoire. */
     private float startY;
 
     /**
+     * Prépare la cinématique ; elle démarre à la première mise à jour.
+     *
      * @param winner joueur arrivé sur son trône
      * @param subtitle texte tapé lettre à lettre sous « VICTOIRE ! » (manche gagnée ou match gagné)
      */
@@ -67,15 +90,21 @@ public class VictoryCinematic {
         this.subtitle = subtitle;
     }
 
+    /** {@return joueur arrivé sur son trône} */
     public PlayerId getWinner() {
         return winner;
     }
 
-    /** @return true quand l'écran de victoire doit prendre le relais */
+    /** {@return true quand l'écran de victoire doit prendre le relais} */
     public boolean isFinished() {
         return finished;
     }
 
+    /**
+     * Fait avancer la cinématique ; Entrée, Espace ou J la terminent après {@link #SKIP_AT}.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     public void update(float delta) {
         time += delta;
         if (!titleImpact && time >= TITLE_AT + TITLE_IN) {
@@ -92,7 +121,12 @@ public class VictoryCinematic {
         if ((time >= SKIP_AT && skip) || time >= AUTO_END) finished = true;
     }
 
-    /** Travelling et zoom vers le gagnant, plus une secousse à l'impact du titre. */
+    /**
+     * Travelling et zoom vers le gagnant, plus une secousse à l'impact du titre.
+     *
+     * @param camera caméra du monde, modifiée puis mise à jour
+     * @param winner combattant du gagnant
+     */
     public void applyCamera(OrthographicCamera camera, Fighter winner) {
         if (Float.isNaN(startX)) {
             startX = camera.position.x;
@@ -113,14 +147,26 @@ public class VictoryCinematic {
         camera.update();
     }
 
-    /** Couleur du batch pour un combattant : le perdant passe dans l'ombre. */
+    /**
+     * Couleur du batch pour un combattant : le perdant passe dans l'ombre.
+     *
+     * @param player joueur du combattant à dessiner
+     * @param out couleur réutilisée pour le résultat
+     * @return {@code out}, blanc pour le gagnant, assombri pour le perdant
+     */
     public Color tintFor(PlayerId player, Color out) {
         if (player == winner) return out.set(Color.WHITE);
         float k = MathUtils.clamp(time / 0.8f, 0f, 1f);
         return out.set(MathUtils.lerp(1f, 0.35f, k), MathUtils.lerp(1f, 0.35f, k), MathUtils.lerp(1f, 0.45f, k), 1f);
     }
 
-    /** Rayons de gloire tournants derrière le gagnant, en coordonnées monde, avant les combattants. */
+    /**
+     * Rayons de gloire tournants derrière le gagnant, en coordonnées monde, avant les combattants.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     * @param winner combattant du gagnant
+     */
     public void drawBehindWinner(ShapeRenderer shapes, OrthographicCamera camera, Fighter winner) {
         float grow = Interpolation.swingOut.apply(MathUtils.clamp((time - 0.2f) / 0.8f, 0f, 1f));
         if (grow <= 0f) return;
@@ -153,7 +199,13 @@ public class VictoryCinematic {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     }
 
-    /** Couronne qui tombe sur la tête du gagnant, en coordonnées monde, après les combattants. */
+    /**
+     * Couronne qui tombe sur la tête du gagnant, en coordonnées monde, après les combattants.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     * @param winner combattant du gagnant
+     */
     public void drawCrown(ShapeRenderer shapes, OrthographicCamera camera, Fighter winner) {
         if (time < CROWN_START) return;
         float k = MathUtils.clamp((time - CROWN_START) / (CROWN_LAND - CROWN_START), 0f, 1f);
@@ -203,7 +255,13 @@ public class VictoryCinematic {
         }
     }
 
-    /** Interface de la cinématique (repère 640 x 368) : bandes, flash, titre, feux d'artifice. */
+    /**
+     * Interface de la cinématique (repère 640 x 368) : bandes, flash, titre, feux d'artifice.
+     *
+     * @param batch pinceau de sprites, fermé et projeté dans le repère de l'interface
+     * @param shapes pinceau de formes, fermé et projeté dans le repère de l'interface
+     * @param fonts polices du jeu
+     */
     public void drawUi(SpriteBatch batch, ShapeRenderer shapes, Fonts fonts) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -243,7 +301,12 @@ public class VictoryCinematic {
         batch.end();
     }
 
-    /** « VICTOIRE ! » arrive en grand puis s'écrase à sa taille, avec une ombre colorée. */
+    /**
+     * « VICTOIRE ! » arrive en grand puis s'écrase à sa taille, avec une ombre colorée.
+     *
+     * @param batch pinceau de sprites, ouvert
+     * @param font police du titre ; son échelle est rétablie après le dessin
+     */
     private void drawTitle(SpriteBatch batch, BitmapFont font) {
         float k = MathUtils.clamp((time - TITLE_AT) / TITLE_IN, 0f, 1f);
         float scale = MathUtils.lerp(4f, 1f, Interpolation.pow3In.apply(k));

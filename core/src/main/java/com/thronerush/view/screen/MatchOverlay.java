@@ -35,22 +35,31 @@ import com.thronerush.view.ui.UiText;
  * </pre>
  */
 public class MatchOverlay {
+    /** Jeu, qui fournit les ressources partagées et les changements d'écran. */
     private final ThroneRushGame game;
     /** Manche en cours : seule source des décisions de jeu. */
     private final Round round;
     /** Score de la série, déjà mis à jour par la manche quand elle se termine. */
     private final RoundSeries series;
+    /** Viewport fixe du HUD et du menu de pause. */
     private final FitViewport hudViewport;
+    /** HUD du match. */
     private final Hud hud;
+    /** Menu de pause : reprendre, recommencer, retour au menu. */
     private final MenuList pauseMenu;
+    /** {@code true} quand le menu de pause est ouvert. */
     private boolean paused;
     /** Temps passé dans le menu de pause, pour le clignotement de la sélection. */
     private float pauseTime;
+    /** {@code true} dès que l'écran suivant a été demandé, pour ne le demander qu'une fois. */
     private boolean nextScreenRequested;
     /** Cinématique jouée dans l'arène entre le trône atteint et la manche suivante ou l'écran de victoire. */
     private VictoryCinematic cinematic;
 
     /**
+     * Prépare le HUD et le menu de pause d'une manche.
+     *
+     * @param game jeu, qui fournit les polices, la musique et les changements d'écran
      * @param round manche à afficher
      * @param series score de la série en cours
      */
@@ -79,7 +88,7 @@ public class MatchOverlay {
         }
     }
 
-    /** @return true si le jeu doit rester figé (pause ou manche terminée) */
+    /** {@return true si le jeu doit rester figé (pause ou manche terminée)} */
     public boolean isPaused() {
         return paused || round.isOver();
     }
@@ -91,7 +100,11 @@ public class MatchOverlay {
         }
     }
 
-    /** Annonce le gagnant de la manche, ou de la série si c'était la manche décisive. */
+    /**
+     * Annonce le gagnant de la manche, ou de la série si c'était la manche décisive.
+     *
+     * @param winner gagnant de la manche
+     */
     private void startCinematic(PlayerId winner) {
         String subtitle = series.isOver()
                 ? "JOUEUR " + winner.getNumber() + " PREND LE TRONE"
@@ -100,12 +113,12 @@ public class MatchOverlay {
         game.getMusic().playVictory();
     }
 
-    /** @return abscisse du centre de l'écran où se trouve le joueur prioritaire */
+    /** {@return abscisse du centre de l'écran où se trouve le joueur prioritaire} */
     public float getCameraX() {
         return Match.screenCenterX(round.getMatch().getCurrentScreen());
     }
 
-    /** @return la cinématique de victoire en cours, ou null tant que la manche n'est pas terminée */
+    /** {@return la cinématique de victoire en cours, ou null tant que la manche n'est pas terminée} */
     public VictoryCinematic getCinematic() {
         return cinematic;
     }
@@ -136,6 +149,12 @@ public class MatchOverlay {
         }
     }
 
+    /**
+     * Voile sombre, titre « PAUSE » et menu.
+     *
+     * @param batch pinceau de sprites, fermé
+     * @param shapes pinceau de formes, fermé
+     */
     private void drawPauseMenu(SpriteBatch batch, ShapeRenderer shapes) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -161,10 +180,17 @@ public class MatchOverlay {
         }
     }
 
+    /** Ferme le menu de pause ; la partie reprend à l'image suivante. */
     public void resume() {
         paused = false;
     }
 
+    /**
+     * Adapte le viewport du HUD à la nouvelle taille de fenêtre.
+     *
+     * @param width largeur de la fenêtre, en pixels
+     * @param height hauteur de la fenêtre, en pixels
+     */
     public void resize(int width, int height) {
         hudViewport.update(width, height, true);
     }

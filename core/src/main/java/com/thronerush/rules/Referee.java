@@ -21,11 +21,17 @@ import com.thronerush.model.PlayerId;
  * </ul>
  */
 final class Referee {
+    /** État du match : priorité, écran courant et gagnant. */
     private final Match match;
-    private final Fighter first, second;
+    /** Combattant de J1. */
+    private final Fighter first;
+    /** Combattant de J2. */
+    private final Fighter second;
     /** Zone « victoire » de chaque joueur ; un joueur sans zone ne peut pas gagner. */
     private final Map<PlayerId, Box> goals;
+    /** Largeur totale de la carte, en pixels. */
     private final float arenaWidth;
+    /** Placement de l'adversaire quand le prioritaire change d'écran. */
     private final RespawnPolicy respawnPolicy;
     /**
      * Dernier écran vu par l'arbitre. Les règles de mort peuvent déjà avoir déplacé la caméra :
@@ -34,12 +40,15 @@ final class Referee {
     private int lastScreen;
 
     /**
+     * Prépare l'arbitre d'une manche ; il part de l'écran courant du match.
+     *
      * @param match état du match
      * @param first combattant J1
      * @param second combattant J2
      * @param goals zone « victoire » de chaque joueur
      * @param arenaWidth largeur totale de la carte
      * @param respawnPolicy placement de l'adversaire quand le prioritaire change d'écran
+     * @throws IllegalArgumentException si un argument objet vaut {@code null}
      */
     Referee(Match match, Fighter first, Fighter second, Map<PlayerId, Box> goals, float arenaWidth,
             RespawnPolicy respawnPolicy) {
@@ -82,6 +91,7 @@ final class Referee {
 
     /**
      * À appeler une fois par image, après la simulation et les chutes : caméra, replacement, victoire.
+     *
      * @param justRespawned joueurs déjà replacés à cette image par les règles de mort, à ne pas déplacer
      */
     void update(Set<PlayerId> justRespawned) {
@@ -103,14 +113,25 @@ final class Referee {
         if (hasReachedGoal(priority, leader)) match.reachGoal(priority);
     }
 
-    /** Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse. */
+    /**
+     * Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse.
+     *
+     * @param player joueur testé
+     * @param fighter combattant de ce joueur
+     * @return {@code true} s'il a atteint ou dépassé sa zone, {@code false} s'il n'en a pas
+     */
     private boolean hasReachedGoal(PlayerId player, Fighter fighter) {
         Box goal = goals.get(player);
         if (goal == null) return false;
         return player.getGoalDirection() > 0 ? fighter.getX() >= goal.x() : fighter.getX() <= goal.right();
     }
 
-    /** @return l'unique instance de modèle de ce joueur */
+    /**
+     * Associe un joueur à son combattant.
+     *
+     * @param player joueur recherché
+     * @return l'unique instance de modèle de ce joueur
+     */
     private Fighter fighter(PlayerId player) {
         return player.select(first, second);
     }

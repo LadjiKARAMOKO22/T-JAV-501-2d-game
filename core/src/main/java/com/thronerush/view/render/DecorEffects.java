@@ -33,40 +33,84 @@ import com.thronerush.view.ui.Palette;
  */
 public class DecorEffects {
     /** Nature d'une source de lumière trouvée dans la map. */
-    private enum LightKind { TORCH, LANTERN, CRYSTAL }
+    private enum LightKind {
+        /** Torche murale : halo large et vacillant. */
+        TORCH,
+        /** Lanterne : halo plus petit, vacillement plus lent. */
+        LANTERN,
+        /** Cristal : petite lueur pulsée en étoile. */
+        CRYSTAL
+    }
 
+    /**
+     * Source de lumière repérée dans la map.
+     *
+     * @param x abscisse du centre de la lumière, en coordonnées monde
+     * @param y ordonnée du centre de la lumière, en coordonnées monde
+     * @param kind nature de la source
+     * @param phase décalage du vacillement, en radians, pour que deux lumières ne battent pas ensemble
+     */
     private record Light(float x, float y, LightKind kind, float phase) {
     }
 
-    /** Réglages propres à chaque map. */
+    /**
+     * Réglages propres à chaque map.
+     *
+     * @param glow couleur du halo des torches et lanternes
+     * @param shaft couleur des rayons de lumière
+     * @param fog couleur de la brume
+     * @param fogDensity opacité de la brume, de 0 à 1
+     * @param shaftAlpha opacité maximale des rayons, de 0 à 1
+     * @param shaftSlant décalage horizontal du bas des rayons par rapport au haut, en pixels
+     * @param lightning {@code true} pour faire tomber des éclairs
+     */
     private record Style(Color glow, Color shaft, Color fog, float fogDensity, float shaftAlpha,
                          float shaftSlant, boolean lightning) {
     }
 
+    /** Nombre d'étincelles qui montent dans chaque portail. */
     private static final int PORTAL_SPARKS = 48;
 
+    /** Réglages de la map jouée. */
     private final Style style;
+    /** Sources de lumière repérées dans la map. */
     private final List<Light> lights = new ArrayList<>();
+    /** Largeur de la map, en pixels. */
     private final float mapWidth;
+    /** Hauteur de la map, en pixels. */
     private final float mapHeight;
 
     /** Zones d'arrivée et la couleur de leur propriétaire. */
     private final Rectangle[] portals;
+    /** Couleur du joueur propriétaire de chaque portail. */
     private final Color[] portalColors;
+    /** Abscisse de chaque étincelle, par portail. */
     private final float[][] sparkX;
+    /** Ordonnée de chaque étincelle, par portail. */
     private final float[][] sparkY;
+    /** Vitesse de montée de chaque étincelle, par portail, en pixels par seconde. */
     private final float[][] sparkSpeed;
 
     /** Couleurs temporaires réutilisées pour les dégradés : aucune allocation par image. */
     private final Color scratchA = new Color();
+    /** Seconde couleur temporaire, pour l'autre extrémité des dégradés. */
     private final Color scratchB = new Color();
+    /** Secondes d'animation écoulées, hors pause. */
     private float time;
+    /** Secondes avant le prochain éclair. */
     private float lightningTimer = MathUtils.random(4f, 8f);
     /** Intensité actuelle du flash d'éclair, de 0 à 1. */
     private float lightning;
     /** Second coup de l'éclair, juste après le premier. */
     private float lightningEcho = -1f;
 
+    /**
+     * Repère les lumières de la map et prépare un portail par zone « victoire ».
+     *
+     * @param map map Tiled chargée, avec ses propriétés de taille
+     * @param choice map jouée, qui donne le style des effets
+     * @param goals zone « victoire » de chaque joueur
+     */
     public DecorEffects(TiledMap map, MapChoice choice, Map<PlayerId, Box> goals) {
         this.style = styleOf(choice);
         mapWidth = map.getProperties().get("width", Integer.class) * map.getProperties().get("tilewidth", Integer.class);
@@ -92,6 +136,12 @@ public class DecorEffects {
         }
     }
 
+    /**
+     * Couleurs et réglages propres à chaque map.
+     *
+     * @param choice map jouée
+     * @return son style d'effets
+     */
     private static Style styleOf(MapChoice choice) {
         return switch (choice) {
             case CHATEAU -> new Style(Color.valueOf("ff9a3c"), Color.valueOf("ffd9a0"), Color.valueOf("3a2218"),
@@ -103,7 +153,11 @@ public class DecorEffects {
         };
     }
 
-    /** Repère les tuiles animées du tileset « anim » : torches (0-11), lanternes (12-15), cristaux (16+). */
+    /**
+     * Repère les tuiles animées du tileset « anim » : torches (0-11), lanternes (12-15), cristaux (16+).
+     *
+     * @param map map Tiled chargée
+     */
     private void findLights(TiledMap map) {
         TiledMapTileSet anim = map.getTileSets().getTileSet("anim");
         if (anim == null) return;
@@ -135,6 +189,13 @@ public class DecorEffects {
         }
     }
 
+    /**
+     * Replace une étincelle de portail à une abscisse au hasard dans la colonne.
+     *
+     * @param portal index du portail
+     * @param spark index de l'étincelle
+     * @param y ordonnée de départ
+     */
     private void resetSpark(int portal, int spark, float y) {
         Rectangle r = portals[portal];
         sparkX[portal][spark] = r.x + MathUtils.random(r.width);
@@ -142,7 +203,11 @@ public class DecorEffects {
         sparkSpeed[portal][spark] = MathUtils.random(18f, 55f);
     }
 
-    /** À appeler hors pause. */
+    /**
+     * Fait avancer les étincelles et les éclairs. À appeler hors pause.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     public void update(float delta) {
         time += delta;
         for (int p = 0; p < portals.length; p++) {
@@ -166,7 +231,12 @@ public class DecorEffects {
         }
     }
 
-    /** Lumières, rayons et portails : après le décor arrière, avant les combattants. */
+    /**
+     * Lumières, rayons et portails : après le décor arrière, avant les combattants.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     */
     public void drawBehind(ShapeRenderer shapes, OrthographicCamera camera) {
         float halfW = camera.viewportWidth * camera.zoom / 2f;
         float left = camera.position.x - halfW - 64f;
@@ -192,13 +262,25 @@ public class DecorEffects {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     }
 
-    /** Bruit doux fait de sinus : vacillement naturel des flammes. */
+    /**
+     * Bruit doux fait de sinus : vacillement naturel des flammes.
+     *
+     * @param phase décalage propre à la lumière, en radians
+     * @param speed multiplicateur de vitesse du vacillement
+     * @return intensité autour de 0,75, entre 0,5 et 1 environ
+     */
     private float flicker(float phase, float speed) {
         return 0.75f + 0.12f * MathUtils.sin(time * 7.1f * speed + phase)
                 + 0.08f * MathUtils.sin(time * 13.7f * speed + phase * 2.3f)
                 + 0.05f * MathUtils.sin(time * 23.3f * speed + phase * 0.7f);
     }
 
+    /**
+     * Dessine le halo d'une lumière selon sa nature.
+     *
+     * @param shapes pinceau de formes, ouvert en mode Filled
+     * @param light lumière à dessiner
+     */
     private void drawLight(ShapeRenderer shapes, Light light) {
         Color c = style.glow();
         switch (light.kind()) {
@@ -232,7 +314,13 @@ public class DecorEffects {
         }
     }
 
-    /** Larges faisceaux obliques, très transparents, qui respirent lentement. */
+    /**
+     * Larges faisceaux obliques, très transparents, qui respirent lentement.
+     *
+     * @param shapes pinceau de formes, ouvert en mode Filled
+     * @param left bord gauche de la zone à couvrir, en coordonnées monde
+     * @param right bord droit de la zone à couvrir, en coordonnées monde
+     */
     private void drawShafts(ShapeRenderer shapes, float left, float right) {
         Color c = style.shaft();
         float spacing = 360f;
@@ -255,7 +343,12 @@ public class DecorEffects {
         }
     }
 
-    /** Colonne de lumière dorée et étincelles qui montent : l'arrivée se voit de loin. */
+    /**
+     * Colonne de lumière et étincelles qui montent : l'arrivée se voit de loin.
+     *
+     * @param shapes pinceau de formes, ouvert en mode Filled
+     * @param p index du portail
+     */
     private void drawPortal(ShapeRenderer shapes, int p) {
         Rectangle r = portals[p];
         Color c = portalColors[p];
@@ -287,7 +380,12 @@ public class DecorEffects {
         }
     }
 
-    /** Brume, éclairs et vignettage : après le décor avant, avant l'interface. */
+    /**
+     * Brume, éclairs et vignettage : après le décor avant, avant l'interface.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param camera caméra du monde
+     */
     public void drawFront(ShapeRenderer shapes, OrthographicCamera camera) {
         float w = camera.viewportWidth * camera.zoom;
         float h = camera.viewportHeight * camera.zoom;
@@ -318,7 +416,13 @@ public class DecorEffects {
         shapes.end();
     }
 
-    /** Nappes de brume faites d'ellipses qui dérivent à deux vitesses (parallaxe). */
+    /**
+     * Nappes de brume faites d'ellipses qui dérivent à deux vitesses (parallaxe).
+     *
+     * @param shapes pinceau de formes, ouvert en mode Filled
+     * @param left bord gauche de la vue, en coordonnées monde
+     * @param viewWidth largeur de la vue, en pixels de map
+     */
     private void drawFog(ShapeRenderer shapes, float left, float viewWidth) {
         Color c = style.fog();
         float density = style.fogDensity();

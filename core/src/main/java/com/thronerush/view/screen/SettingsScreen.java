@@ -20,22 +20,35 @@ import com.thronerush.view.ui.UiText;
  * Chaque changement s'entend aussitôt et est sauvegardé.
  */
 public class SettingsScreen extends MenuScreen {
+    /** Ligne du volume de la musique. */
     private static final int MUSIC_ROW = 0;
+    /** Ligne du volume des effets. */
     private static final int EFFECTS_ROW = 1;
+    /** Ligne qui coupe ou rétablit le son. */
     private static final int MUTE_ROW = 2;
     /** Pas joué quand on règle les effets, pour entendre le nouveau volume. */
     private static final String PREVIEW_SOUND = "music/sounds_effects/movement/footstep_concrete_000.ogg";
+    /** Volume de base du pas d'essai. */
     private static final float PREVIEW_VOLUME = 0.5f;
 
+    /** Réglages du son, partagés avec le jeu. */
     private final AudioSettings settings;
+    /** Entrées du menu, pour mettre à jour leurs textes. */
     private MenuList menu;
+    /** Pas d'essai, chargé à l'affichage et libéré à la sortie. */
     private Sound preview;
 
+    /**
+     * Prépare l'écran des paramètres.
+     *
+     * @param game jeu, qui fournit les réglages du son et les changements d'écran
+     */
     public SettingsScreen(ThroneRushGame game) {
         super(game, "PARAMETRES");
         this.settings = game.getAudioSettings();
     }
 
+    /** Charge le pas d'essai, puis affiche le menu. */
     @Override
     public void show() {
         preview = Gdx.audio.newSound(Gdx.files.internal(PREVIEW_SOUND));
@@ -77,11 +90,21 @@ public class SettingsScreen extends MenuScreen {
                 Palette.TEXT_DIM, CENTER_X, 24f);
     }
 
+    /**
+     * Change le volume de la musique, puis sauvegarde.
+     *
+     * @param level nouveau cran, ramené dans les bornes
+     */
     private void changeMusic(int level) {
         settings.setMusicLevel(level);
         apply();
     }
 
+    /**
+     * Change le volume des effets, sauvegarde et joue un pas au nouveau volume.
+     *
+     * @param level nouveau cran, ramené dans les bornes
+     */
     private void changeEffects(int level) {
         settings.setEffectsLevel(level);
         apply();
@@ -89,11 +112,13 @@ public class SettingsScreen extends MenuScreen {
         if (volume > 0f) preview.play(volume);
     }
 
+    /** Coupe ou rétablit le son, puis sauvegarde. */
     private void toggleMute() {
         settings.setMuted(!settings.isMuted());
         apply();
     }
 
+    /** Rétablit les volumes par défaut et le son, puis sauvegarde. */
     private void resetToDefaults() {
         settings.resetToDefaults();
         apply();
@@ -107,27 +132,42 @@ public class SettingsScreen extends MenuScreen {
         menu.setLabel(MUTE_ROW, muteLabel());
     }
 
-    /** Cran suivant pour Entrée / clic : 0 après le maximum. */
+    /**
+     * Cran suivant pour Entrée / clic : 0 après le maximum.
+     *
+     * @param level cran actuel
+     * @return cran suivant
+     */
     private static int cycle(int level) {
         return level >= AudioSettings.MAX_LEVEL ? 0 : level + 1;
     }
 
+    /** {@return texte de la ligne de la musique, avec son pourcentage} */
     private String musicLabel() {
         return "MUSIQUE  < " + percent(settings.getMusicLevel()) + " >";
     }
 
+    /** {@return texte de la ligne des effets, avec son pourcentage} */
     private String effectsLabel() {
         return "EFFETS  < " + percent(settings.getEffectsLevel()) + " >";
     }
 
+    /** {@return texte de la ligne du son : coupé ou activé} */
     private String muteLabel() {
         return settings.isMuted() ? "SON : COUPE" : "SON : ACTIVE";
     }
 
+    /**
+     * Convertit un cran en pourcentage affichable.
+     *
+     * @param level cran de 0 à {@link AudioSettings#MAX_LEVEL}
+     * @return pourcentage suivi de « % »
+     */
     private static String percent(int level) {
         return level * 100 / AudioSettings.MAX_LEVEL + "%";
     }
 
+    /** Libère le pas d'essai. */
     @Override
     public void dispose() {
         if (preview != null) {

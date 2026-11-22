@@ -9,12 +9,30 @@ package com.thronerush.model;
  * À 1/12 s par image (chevalier), six images donnent 0,50 s et quatre environ 0,33 s.
  */
 public enum AttackHeight {
-    HIGH(2, 2, 2, 2f, 38f), MID(1, 2, 1, 0f, 42f), LOW(1, 2, 1, 2f, 22f);
-    private final int preparation, active, recovery;
-    private final float bladeBottom, bladeHeight;
+    /** Coup haut : lent (2 + 2 + 2 images), lame de 2 à 40 px au-dessus des pieds. */
+    HIGH(2, 2, 2, 2f, 38f),
+    /** Coup moyen : rapide (1 + 2 + 1 images), lame de 0 à 42 px, toute la hauteur du corps debout. */
+    MID(1, 2, 1, 0f, 42f),
+    /** Coup bas : rapide (1 + 2 + 1 images), lame de 2 à 24 px, à hauteur d'un corps accroupi. */
+    LOW(1, 2, 1, 2f, 22f);
+
+    /** Nombre d'images avant la première image active. */
+    private final int preparation;
+    /** Nombre d'images pendant lesquelles la lame peut toucher. */
+    private final int active;
+    /** Nombre d'images de retour en garde après la phase active. */
+    private final int recovery;
+    /** Bas de la lame, en pixels au-dessus des pieds. */
+    private final float bladeBottom;
+    /** Hauteur de la bande balayée par la lame, en pixels. */
+    private final float bladeHeight;
 
     /**
-     * Les trois premiers paramètres comptent les images de préparation, d'activité et de retour.
+     * Décrit la structure d'un coup.
+     *
+     * @param preparation nombre d'images avant la première image active
+     * @param active nombre d'images pendant lesquelles la lame peut toucher
+     * @param recovery nombre d'images de retour en garde
      * @param bladeBottom bas de la lame, en pixels au-dessus des pieds
      * @param bladeHeight hauteur de la bande balayée par la lame, en pixels
      */
@@ -26,13 +44,15 @@ public enum AttackHeight {
         this.bladeHeight = bladeHeight;
     }
 
-    /** @return nombre d'images avant la première image active : sert à numéroter les images actives. */
+    /** {@return nombre d'images avant la première image active : sert à numéroter les images actives} */
     public int getPreparationFrames() { return preparation; }
 
-    /** @return nombre d'images attendu dans la planche graphique. */
+    /** {@return nombre d'images attendu dans la planche graphique} */
     public int getFrameCount() { return preparation + active + recovery; }
 
     /**
+     * Calcule la durée totale du coup pour le tempo d'un personnage.
+     *
      * @param frameDuration durée d'une image du personnage, en secondes
      * @return durée totale du coup en secondes
      */
@@ -41,6 +61,7 @@ public enum AttackHeight {
     /**
      * Lame locale, orientée vers la droite, qui part de l'axe du personnage.
      * Une seule boîte couvre toute la phase active : c'est l'enveloppe du balayage, pas une image précise.
+     *
      * @param reach portée du personnage, en pixels
      * @return boîte à placer dans le monde avec {@link Box#at}
      */
@@ -48,6 +69,7 @@ public enum AttackHeight {
 
     /**
      * Convertit le temps écoulé en phase ; une frontière appartient à la phase suivante.
+     *
      * @param elapsed secondes depuis le début du coup
      * @param frameDuration durée d'une image du personnage, en secondes
      * @return NONE lorsque la durée totale est atteinte

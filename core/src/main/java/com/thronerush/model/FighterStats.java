@@ -48,6 +48,7 @@ public record FighterStats(float runSpeed, float jumpSpeed, float rollSpeed, flo
     /**
      * Stats d'un combattant qui garde la mobilité et le corps communs à tout le pack de sprites,
      * et ne se distingue que par son style d'attaque.
+     *
      * @param attackFrameDuration durée d'une image d'attaque, en secondes
      * @param attackCooldown délai avant de relancer un coup, en secondes ; 0 = aucun
      * @param reach portée de la lame, en pixels depuis l'axe du personnage
@@ -59,6 +60,8 @@ public record FighterStats(float runSpeed, float jumpSpeed, float rollSpeed, flo
     }
 
     /**
+     * Lame de ce combattant pour une hauteur de coup.
+     *
      * @param height hauteur du coup
      * @return lame locale (orientée vers la droite) : la bande verticale de la hauteur, longue de {@link #reach}
      */

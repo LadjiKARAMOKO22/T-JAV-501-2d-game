@@ -19,9 +19,12 @@ final class SafeSpawnFinder {
 
     /** Triés par x pour vérifier la continuité du support sous toute la largeur du corps. */
     private final List<Box> solids;
+    /** Zones de mort : une place sûre ne doit pas en toucher. */
     private final List<Box> hazards;
 
     /**
+     * Prépare la recherche de places sûres sur le terrain d'une manche.
+     *
      * @param solids obstacles et surfaces Tiled en coordonnées monde
      * @param hazards zones de mort Tiled en coordonnées monde
      */
@@ -30,7 +33,12 @@ final class SafeSpawnFinder {
         this.hazards = List.copyOf(hazards);
     }
 
-    /** Point de réapparition : centre horizontal et hauteur des pieds. */
+    /**
+     * Point de réapparition : centre horizontal et hauteur des pieds.
+     *
+     * @param x axe horizontal du combattant, en coordonnées monde
+     * @param y hauteur des pieds, en coordonnées monde
+     */
     record Spawn(float x, float y) { }
 
     /**
@@ -39,6 +47,7 @@ final class SafeSpawnFinder {
      * Si un trou ou un obstacle occupe ce bord, prend la position sûre la plus proche devant le vivant,
      * sinon la plus proche derrière.
      * La marge de {@link GameConfig#RESPAWN_EDGE_MARGIN} pixels concerne le corps entier, pas seulement son centre.
+     *
      * @param returning personnage mort dont on réutilise la géométrie debout
      * @param leader adversaire vivant
      * @param direction sens d'objectif du prioritaire (+1 ou -1)
@@ -82,10 +91,11 @@ final class SafeSpawnFinder {
      * On essaie le dessus de chaque solide situé sous le corps, du plus bas au plus haut. Au pied
      * d'un escalier, le corps posé sur le sol chevaucherait les marches : on monte jusqu'à la
      * première surface libre. Sous un bloc suspendu, le sol libre est trouvé avant le dessus du bloc.
+     *
      * @param left bord gauche du corps proposé
      * @param shape corps debout du réapparu (largeur et hauteur)
      * @param leader adversaire vivant à ne pas superposer
-     * @return hauteur des pieds, ou null si aucune surface sûre n'existe à cette abscisse
+     * @return hauteur des pieds, ou {@code null} si aucune surface sûre n'existe à cette abscisse
      */
     private Float floorAt(float left, Box shape, Fighter leader) {
         Box column = new Box(left, 0f, shape.width(), 1f);
@@ -102,9 +112,10 @@ final class SafeSpawnFinder {
     /**
      * Vérifie obstacles, zones mortelles, chevauchement avec l'adversaire et support continu.
      * Le support doit couvrir toute la largeur du corps à la hauteur de ses pieds (sol ou marche).
+     *
      * @param body corps debout proposé à la réapparition
      * @param leader adversaire vivant à ne pas superposer
-     * @return true seulement si toute la largeur repose sur des surfaces Tiled compatibles
+     * @return {@code true} seulement si toute la largeur repose sur des surfaces Tiled compatibles
      */
     private boolean isSafe(Box body, Fighter leader) {
         if (body.overlaps(leader.getHurtbox())) return false;

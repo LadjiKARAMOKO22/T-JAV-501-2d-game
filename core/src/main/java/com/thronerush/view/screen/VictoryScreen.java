@@ -12,11 +12,18 @@ import com.thronerush.view.ui.UiText;
 
 /** Fin de match : annonce le gagnant et le score, propose de rejouer, de changer les réglages ou de quitter. */
 public class VictoryScreen extends MenuScreen {
+    /** Vainqueur de la série. */
     private final PlayerId winner;
     /** Score final, par exemple « J1  2 - 1  J2 » ; vide pour un match en une manche. */
     private final String score;
 
-    /** @param series série terminée */
+    /**
+     * Prépare l'écran de fin de match.
+     *
+     * @param game jeu, qui fournit les ressources partagées et les changements d'écran
+     * @param series série terminée
+     * @throws IllegalArgumentException si la série est absente ou pas terminée
+     */
     public VictoryScreen(ThroneRushGame game, RoundSeries series) {
         super(game, "VICTOIRE !");
         if (series == null || !series.isOver()) {

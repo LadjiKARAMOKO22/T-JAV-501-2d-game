@@ -20,15 +20,22 @@ import com.thronerush.model.Fighter;
  * </ol>
  */
 public final class Round {
+    /** État du match de cette manche : priorité, écran, réapparition et gagnant. */
     private final Match match = new Match();
+    /** Série en cours, qui reçoit le vainqueur de la manche. */
     private final RoundSeries series;
     /** Numéro de cette manche dans la série, à partir de 1. */
     private final int number;
+    /** Règles des morts et des réapparitions. */
     private final DeathRules deaths;
+    /** Règles de progression d'écran et de victoire. */
     private final Referee referee;
+    /** Boucle de simulation du combat, en sous-pas. */
     private final CombatLoop loop;
 
     /**
+     * Prépare une manche : ses règles sont créées neuves, rien ne traverse d'une manche à l'autre.
+     *
      * @param first combattant J1
      * @param second combattant J2
      * @param arena décor de la manche, avec ses zones mortelles et ses trônes
@@ -36,6 +43,7 @@ public final class Round {
      * @param respawnY hauteur des pieds à la réapparition après une chute (celle des points de spawn)
      * @param series série en cours, qui reçoit le vainqueur de la manche
      * @param events reçoit chaque coup et chaque parade une seule fois (sons, journal)
+     * @throws IllegalArgumentException si {@code arena} ou {@code series} vaut {@code null}
      */
     public Round(Fighter first, Fighter second, Arena arena, float arenaWidth, float respawnY,
                  RoundSeries series, Consumer<CombatResult> events) {
@@ -54,6 +62,7 @@ public final class Round {
 
     /**
      * Simule une image de jeu non suspendue. Ne fait plus rien une fois la manche gagnée.
+     *
      * @param delta secondes à simuler ; l'appelant le plafonne pour qu'un combattant ne traverse pas un solide
      */
     public void advance(float delta) {
@@ -63,22 +72,27 @@ public final class Round {
         if (match.isOver()) series.recordWin(match.getWinner());
     }
 
-    /** @return état du match, en lecture seule hors du paquet {@code rules} (HUD, caméra) */
+    /** {@return état du match, en lecture seule hors du paquet {@code rules} (HUD, caméra)} */
     public Match getMatch() {
         return match;
     }
 
-    /** @return numéro de cette manche dans la série, à partir de 1 */
+    /** {@return numéro de cette manche dans la série, à partir de 1} */
     public int getNumber() {
         return number;
     }
 
-    /** @return true dès qu'un joueur a atteint son trône */
+    /** {@return true dès qu'un joueur a atteint son trône} */
     public boolean isOver() {
         return match.isOver();
     }
 
-    /** Branche les règles de match sur la boucle de combat, dans l'ordre décrit plus haut. */
+    /**
+     * Branche les règles de match sur la boucle de combat, dans l'ordre décrit plus haut.
+     *
+     * @param deaths règles des morts et des réapparitions
+     * @param referee règles de progression d'écran et de victoire
+     */
     private record MatchRules(DeathRules deaths, Referee referee) implements RoundRules {
         @Override
         public void afterStep(float step) {

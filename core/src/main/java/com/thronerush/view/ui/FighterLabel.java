@@ -15,6 +15,7 @@ public record FighterLabel(String title, String strength, String weakness) {
     /**
      * Le {@code switch} n'a pas de {@code default} : une classe ajoutée à {@link FighterClass} sans texte
      * ici ne compile pas. Le compilateur rappelle donc la seconde ligne à écrire.
+     *
      * @param type classe de combattant
      * @return ses textes d'écran
      */

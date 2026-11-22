@@ -19,24 +19,37 @@ import com.thronerush.view.ui.UiText;
  * Une touche déjà prise est échangée avec l'action qui l'utilisait. Chaque changement est sauvegardé aussitôt.
  */
 public class ControlsScreen extends MenuScreen {
+    /** Valeur de {@link #capturedKey} quand aucune touche n'a été reçue. */
     private static final int NO_KEY = Keys.UNKNOWN;
+    /** Bord droit de la colonne des noms d'action. */
     private static final float ACTION_COLUMN_RIGHT = 230f;
+    /** Centre de la colonne des touches de J1. */
     private static final float P1_COLUMN_X = 340f;
+    /** Centre de la colonne des touches de J2. */
     private static final float P2_COLUMN_X = 480f;
+    /** Haut des titres de colonne « JOUEUR 1 » et « JOUEUR 2 ». */
     private static final float HEADER_TOP = HEIGHT - 84f;
+    /** Haut de la première ligne d'action. */
     private static final float FIRST_ROW_TOP = HEADER_TOP - 24f;
+    /** Écart vertical entre deux lignes d'action. */
     private static final float ROW_SPACING = 20f;
+    /** Haut de l'aide affichée sous le tableau. */
     private static final float HINT_TOP = FIRST_ROW_TOP - Action.values().length * ROW_SPACING - 8f;
+    /** Haut de l'entrée « PAR DEFAUT ». */
     private static final float FOOTER_TOP = HINT_TOP - 32f;
 
+    /** Table des touches, partagée avec le jeu. */
     private final KeyBindings bindings;
+    /** Cases du tableau puis entrées du pied de page, dans l'ordre de navigation. */
     private MenuList menu;
 
     /** Case en attente d'une touche ; {@code null} hors saisie. */
     private PlayerId capturePlayer;
+    /** Action en attente d'une touche ; {@code null} hors saisie. */
     private Action captureAction;
     /** Touche reçue par {@link #keyCatcher}, traitée à l'image suivante dans {@link #interceptInput()}. */
     private int capturedKey = NO_KEY;
+    /** Gestionnaire d'entrées actif avant la saisie, rétabli à sa fin. */
     private InputProcessor previousProcessor;
 
     /**
@@ -51,6 +64,11 @@ public class ControlsScreen extends MenuScreen {
         }
     };
 
+    /**
+     * Prépare l'écran des contrôles.
+     *
+     * @param game jeu, qui fournit la table des touches et les changements d'écran
+     */
     public ControlsScreen(ThroneRushGame game) {
         super(game, "CONTROLES");
         this.bindings = game.getKeyBindings();
@@ -104,12 +122,19 @@ public class ControlsScreen extends MenuScreen {
         UiText.drawCentered(batch, fonts.small(), hint, Palette.TEXT_DIM, CENTER_X, HINT_TOP);
     }
 
+    /** Termine une saisie éventuelle avant de quitter l'écran. */
     @Override
     public void hide() {
         stopCapture(); // ne jamais laisser notre InputProcessor actif après avoir quitté l'écran
         super.hide();
     }
 
+    /**
+     * Met une case en attente de touche et détourne le clavier vers {@link #keyCatcher}.
+     *
+     * @param player joueur de la case
+     * @param action action de la case
+     */
     private void startCapture(PlayerId player, Action action) {
         capturePlayer = player;
         captureAction = action;
@@ -119,6 +144,7 @@ public class ControlsScreen extends MenuScreen {
         Gdx.input.setInputProcessor(keyCatcher);
     }
 
+    /** Termine la saisie en cours, rend le clavier au menu et rafraîchit les cases. */
     private void stopCapture() {
         if (captureAction == null) {
             return;
@@ -130,12 +156,14 @@ public class ControlsScreen extends MenuScreen {
         refreshLabels(); // un échange a pu modifier une autre case
     }
 
+    /** Rend leurs touches d'origine aux deux joueurs et sauvegarde. */
     private void resetToDefaults() {
         bindings.resetToDefaults();
         game.saveKeyBindings();
         refreshLabels();
     }
 
+    /** Réécrit le nom de touche de chaque case. */
     private void refreshLabels() {
         for (PlayerId player : PlayerId.values()) {
             for (Action action : Action.values()) {
@@ -144,19 +172,44 @@ public class ControlsScreen extends MenuScreen {
         }
     }
 
+    /**
+     * Nom affiché de la touche d'une action.
+     *
+     * @param player joueur concerné
+     * @param action action concernée
+     * @return nom AZERTY de la touche
+     */
     private String keyName(PlayerId player, Action action) {
         return KeyNames.of(bindings.keyOf(player, action));
     }
 
-    /** Index de la case dans le menu, selon l'ordre d'ajout de {@link #createMenu()}. */
+    /**
+     * Index de la case dans le menu, selon l'ordre d'ajout de {@link #createMenu()}.
+     *
+     * @param player joueur de la case
+     * @param action action de la case
+     * @return index de l'entrée dans le menu
+     */
     private static int cellIndex(PlayerId player, Action action) {
         return player.ordinal() * Action.values().length + action.ordinal();
     }
 
+    /**
+     * Centre de la colonne d'un joueur.
+     *
+     * @param player joueur concerné
+     * @return abscisse du centre de sa colonne
+     */
     private static float columnX(PlayerId player) {
         return player.select(P1_COLUMN_X, P2_COLUMN_X);
     }
 
+    /**
+     * Haut de la ligne d'une action.
+     *
+     * @param action action concernée
+     * @return ordonnée du haut de sa ligne
+     */
     private static float rowTop(Action action) {
         return FIRST_ROW_TOP - action.ordinal() * ROW_SPACING;
     }

@@ -35,38 +35,62 @@ import com.thronerush.view.ui.UiText;
  * </ul>
  */
 public class MapSelectScreen extends MenuScreen {
+    /** Maps proposées, dans l'ordre de défilement. */
     private static final MapChoice[] MAPS = MapChoice.values();
 
     /** Fenêtre d'aperçu, en unités de l'interface. La map y est affichée à l'échelle 1, pixels nets. */
     private static final float PREVIEW_W = 348f;
+    /** Hauteur de la fenêtre d'aperçu. */
     private static final float PREVIEW_H = 200f;
+    /** Bord gauche de la fenêtre d'aperçu, centrée à l'écran. */
     private static final float PREVIEW_X = CENTER_X - PREVIEW_W / 2f;
+    /** Bas de la fenêtre d'aperçu. */
     private static final float PREVIEW_Y = 132f;
     /** Vitesse du va-et-vient de l'aperçu le long de la map (radians par seconde). */
     private static final float PAN_SPEED = 0.10f;
     /** Durée du fondu au noir quand on change de map, en secondes. */
     private static final float SWITCH_FADE = 0.35f;
 
+    /** Libellé de chaque difficulté, de 1 à 3. */
     private static final String[] DIFFICULTY = {"FACILE", "MOYEN", "DIFFICILE"};
+    /** Couleur de chaque difficulté, de 1 à 3. */
     private static final Color[] DIFFICULTY_COLOR = {Palette.POSITIVE, Color.valueOf("f2c14e"), Palette.NEGATIVE};
 
+    /** Maps chargées, une par choix. */
     private final TiledMap[] maps = new TiledMap[MAPS.length];
+    /** Largeur de chaque map, en pixels. */
     private final float[] mapWidths = new float[MAPS.length];
+    /** Ambiance de chaque map. */
     private final ArenaAmbience[] ambiences = new ArenaAmbience[MAPS.length];
+    /** Caméra de l'aperçu, à l'échelle 1. */
     private final OrthographicCamera previewCamera = new OrthographicCamera(PREVIEW_W, PREVIEW_H);
+    /** Zone cliquable de la flèche gauche. */
     private final Rectangle leftArrow = new Rectangle(PREVIEW_X - 52f, PREVIEW_Y + PREVIEW_H / 2f - 24f, 40f, 48f);
+    /** Zone cliquable de la flèche droite. */
     private final Rectangle rightArrow = new Rectangle(PREVIEW_X + PREVIEW_W + 12f, PREVIEW_Y + PREVIEW_H / 2f - 24f, 40f, 48f);
+    /** Zone cliquable de l'aperçu, qui lance le match. */
     private final Rectangle previewBox = new Rectangle(PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H);
+    /** Position de la souris dans le repère des menus, réutilisée à chaque clic. */
     private final Vector2 mouse = new Vector2();
 
+    /** Réglages du prochain match, partagés avec le jeu. */
     private final MatchSetup setup;
+    /** Rendu des tuiles de la map affichée. */
     private OrthogonalTiledMapRenderer mapRenderer;
+    /** Index de la map affichée. */
     private int current;
+    /** Secondes depuis le dernier changement de map, pour le va-et-vient de l'aperçu. */
     private float panTime;
+    /** Secondes depuis le dernier changement de map, pour le fondu au noir. */
     private float sinceSwitch = SWITCH_FADE;
     /** Petit élan des flèches : -1 à gauche, +1 à droite, revient à 0. */
     private float nudge;
 
+    /**
+     * Prépare l'écran du choix de map, sur la dernière map jouée.
+     *
+     * @param game jeu, qui fournit les réglages du match et les changements d'écran
+     */
     public MapSelectScreen(ThroneRushGame game) {
         super(game, "CHOIX DE LA MAP");
         this.setup = game.getSetup();
@@ -74,6 +98,7 @@ public class MapSelectScreen extends MenuScreen {
         current = setup.getMap().ordinal();
     }
 
+    /** Charge toutes les maps et leurs ambiances, puis affiche l'écran. */
     @Override
     public void show() {
         TmxMapLoader loader = new TmxMapLoader();
@@ -94,6 +119,7 @@ public class MapSelectScreen extends MenuScreen {
                 .add("RETOUR", game::chooseFighters);
     }
 
+    /** Échap ramène au choix des classes. */
     @Override
     protected void onBack() {
         game.chooseFighters();
@@ -109,11 +135,17 @@ public class MapSelectScreen extends MenuScreen {
         return HEIGHT - 8f;
     }
 
+    /** Enregistre la map affichée et lance le match. */
     private void play() {
         setup.setMap(MAPS[current]);
         game.startMatch();
     }
 
+    /**
+     * Affiche une autre map, avec un fondu au noir et un élan des flèches.
+     *
+     * @param index index voulu ; il est ramené dans la liste en bouclant
+     */
     private void select(int index) {
         int next = (index + MAPS.length) % MAPS.length;
         nudge = index > current ? 1f : -1f;
@@ -123,6 +155,11 @@ public class MapSelectScreen extends MenuScreen {
         sinceSwitch = 0f;
     }
 
+    /**
+     * Lit les flèches et les clics, puis dessine l'écran.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     @Override
     public void render(float delta) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.A)) {
@@ -154,7 +191,12 @@ public class MapSelectScreen extends MenuScreen {
         drawDots(shapes, ambience.accent());
     }
 
-    /** Cadre de l'aperçu, liseré à la couleur de la map. */
+    /**
+     * Cadre de l'aperçu, liseré à la couleur de la map.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param accent couleur d'accent de la map
+     */
     private void drawFrame(ShapeRenderer shapes, Color accent) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -164,7 +206,12 @@ public class MapSelectScreen extends MenuScreen {
         shapes.end();
     }
 
-    /** La vraie map, dans une fenêtre OpenGL calée sur le cadre, qui défile lentement d'un bout à l'autre. */
+    /**
+     * La vraie map, dans une fenêtre OpenGL calée sur le cadre, qui défile lentement d'un bout à l'autre.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param ambience ambiance de la map affichée
+     */
     private void drawPreview(ShapeRenderer shapes, ArenaAmbience ambience) {
         float scaleX = viewport.getScreenWidth() / WIDTH;
         float scaleY = viewport.getScreenHeight() / HEIGHT;
@@ -196,7 +243,12 @@ public class MapSelectScreen extends MenuScreen {
         }
     }
 
-    /** Un point par map sous l'aperçu ; celui de la map affichée est plus grand et coloré. */
+    /**
+     * Un point par map sous l'aperçu ; celui de la map affichée est plus grand et coloré.
+     *
+     * @param shapes pinceau de formes, fermé
+     * @param accent couleur d'accent de la map affichée
+     */
     private void drawDots(ShapeRenderer shapes, Color accent) {
         shapes.setProjectionMatrix(viewport.getCamera().combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -234,6 +286,7 @@ public class MapSelectScreen extends MenuScreen {
                 Palette.TEXT_DIM, CENTER_X, 9f);
     }
 
+    /** Libère les maps et leur rendu. */
     @Override
     public void dispose() {
         if (mapRenderer != null) mapRenderer.dispose();

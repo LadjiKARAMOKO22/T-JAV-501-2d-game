@@ -19,16 +19,22 @@ final class CombatLoop {
     /** Demi-largeur du corps : garder son centre à cette distance des bords évite de le repousser hors carte. */
     private static final float BODY_HALF_WIDTH = 10f;
 
+    /** Combattant de J1. */
     private final Fighter first;
+    /** Combattant de J2. */
     private final Fighter second;
+    /** Arbitre des échanges de lames, propre à la manche. */
     private final CombatResolver resolver;
+    /** Largeur physique de la carte, en pixels : borne le recul de parade. */
     private final float arenaWidth;
     /** Règles de match, ou {@link RoundRules#NONE} pour simuler le combat seul. */
     private final RoundRules rules;
+    /** Reçoit chaque coup et chaque parade une seule fois (sons, effets). */
     private final Consumer<CombatResult> events;
 
     /**
      * Combat seul, sans règles de match (pas de kill ni de réapparition).
+     *
      * @param first combattant J1
      * @param second combattant J2
      * @param resolver arbitre des échanges, neuf à chaque manche
@@ -42,7 +48,14 @@ final class CombatLoop {
 
     /**
      * Combat et règles de match.
+     *
+     * @param first combattant J1
+     * @param second combattant J2
+     * @param resolver arbitre des échanges, neuf à chaque manche
+     * @param arenaWidth largeur physique de la carte, en pixels
      * @param rules conséquences des coups sur le match
+     * @param events reçoit chaque coup et chaque parade une seule fois
+     * @throws IllegalArgumentException si un argument objet vaut {@code null}
      */
     CombatLoop(Fighter first, Fighter second, CombatResolver resolver, float arenaWidth,
                RoundRules rules, Consumer<CombatResult> events) {
@@ -59,6 +72,7 @@ final class CombatLoop {
 
     /**
      * Simule un temps de jeu non suspendu, découpé en sous-pas si nécessaire.
+     *
      * @param delta secondes à simuler, finies et positives ou nulles (0 en pause : rien ne bouge)
      */
     void advance(float delta) {
@@ -77,6 +91,8 @@ final class CombatLoop {
     /**
      * Pendant un échange ou une attente de réapparition, il faut un sous-pas court pour ne rater ni une
      * fenêtre de coup ni l'expiration du délai. Sinon, on garde le pas de physique historique.
+     *
+     * @return {@code true} s'il faut découper le temps en sous-pas de {@link #EXCHANGE_STEP}
      */
     private boolean needsShortStep() {
         boolean exchange = first.isAttacking() || second.isAttacking()

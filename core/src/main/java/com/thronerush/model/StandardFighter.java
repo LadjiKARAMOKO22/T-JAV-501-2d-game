@@ -15,15 +15,23 @@ final class StandardFighter implements Fighter {
     private final FighterStats stats;
     /** Décor contre lequel le combattant se cogne et sur lequel il se pose. */
     private final Arena arena;
-    private float x, y;
+    /** Axe horizontal du combattant (centre des pieds), en coordonnées monde. */
+    private float x;
+    /** Hauteur des pieds, en coordonnées monde. */
+    private float y;
+    /** Vitesse de course demandée, en pixels par seconde ; ignorée en attaque, accroupi ou en roulade. */
     private float velocityX;
+    /** Vitesse verticale, en pixels par seconde ; positive en montée. */
     private float velocityY;
+    /** Sens du regard ; fixe aussi le sens des roulades et de la lame. */
     private boolean facingRight;
+    /** Garde basse en cours. */
     private boolean crouching;
     /** Temps restant de la roulade en cours, en secondes. 0 = pas de roulade. */
     private float rollTimer;
-    /** null hors attaque ; le modèle fournit aussi l'horloge du renderer. */
+    /** {@code null} hors attaque ; le modèle fournit aussi l'horloge du renderer. */
     private AttackHeight attackHeight;
+    /** Secondes écoulées depuis le début du coup en cours. */
     private float attackElapsed;
     /** Identifiant croissant : distingue deux coups, même si aucun repos n'a été observé. */
     private long attackSequence;
@@ -31,6 +39,7 @@ final class StandardFighter implements Fighter {
     private float parryRemaining;
     /** Une mort fige la physique ; son temps sert uniquement à l'animation non bouclée. */
     private boolean dead;
+    /** Secondes de simulation depuis la mort, pour l'animation. */
     private float deathElapsed;
     /** Change à chaque réapparition pour réinitialiser aussi le renderer entre deux dessins. */
     private long lifeSequence;
@@ -41,9 +50,10 @@ final class StandardFighter implements Fighter {
 
     /**
      * Initialise une orientation propre à chaque instance sans simuler un mouvement au démarrage.
+     *
      * @param x axe horizontal du personnage, lu depuis son point d'apparition
      * @param y bas de la cellule du sprite, dans le repère du jeu
-     * @param facingRight true pour regarder à droite, false pour apparaître face à J1
+     * @param facingRight {@code true} pour regarder à droite, {@code false} pour apparaître face à J1
      * @param arena décor de la partie
      * @param stats caractéristiques du personnage
      */
@@ -71,7 +81,7 @@ final class StandardFighter implements Fighter {
         protectionTimer = GameConfig.RESPAWN_PROTECTION;
     }
 
-    /** @return true pendant la protection de réapparition : il ne peut ni attaquer ni être touché */
+    /** @return {@code true} pendant la protection de réapparition : il ne peut ni attaquer ni être touché */
     @Override
     public boolean isProtected() {
         return protectionTimer > 0f;
@@ -83,7 +93,7 @@ final class StandardFighter implements Fighter {
         return protectionTimer;
     }
 
-    /** @return true si le corps touche une zone mortelle de l'arène (fond d'un trou) */
+    /** @return {@code true} si le corps touche une zone mortelle de l'arène (fond d'un trou) */
     @Override
     public boolean isInDeathZone() {
         return arena.isDeadly(body());
@@ -155,7 +165,7 @@ final class StandardFighter implements Fighter {
         return rollTimer > 0;
     }
 
-    /** @param down true pour s'accroupir, false pour se redresser */
+    /** @param down {@code true} pour s'accroupir, {@code false} pour se redresser */
     @Override
     public void crouch(boolean down) {
         // La posture reste fixe pendant le coup ; S sera relu à sa fin.
@@ -168,6 +178,7 @@ final class StandardFighter implements Fighter {
      * Lance un coup au sol, hors roulade, hors saut en cours de démarrage et hors protection de réapparition.
      * Refusé aussi tant que le temps de recharge du coup précédent n'est pas écoulé.
      * Annule la course pour ne pas reprendre une ancienne vitesse après le coup.
+     *
      * @param height hauteur ; LOW adopte la posture basse, les autres la posture debout
      */
     @Override
@@ -182,13 +193,13 @@ final class StandardFighter implements Fighter {
         crouching = height == AttackHeight.LOW;
     }
 
-    /** @return true pendant les trois phases, y compris le retour. */
+    /** @return {@code true} pendant les trois phases, y compris le retour. */
     @Override
     public boolean isAttacking() {
         return attackHeight != null;
     }
 
-    /** @return hauteur en cours, ou null hors attaque. */
+    /** @return hauteur en cours, ou {@code null} hors attaque. */
     @Override
     public AttackHeight getAttackHeight() {
         return attackHeight;
@@ -210,6 +221,7 @@ final class StandardFighter implements Fighter {
      * Fait avancer le combattant d'une image : minuteurs, puis axe X, puis axe Y.
      * Les deux axes sont résolus séparément pour savoir de quel côté le corps est entré dans un solide.
      * L'image qui termine un coup ne rejoue aucune action ignorée pendant celui-ci.
+     *
      * @param delta durée de l'image en secondes ; GameScreen la plafonne pour éviter de traverser un solide
      */
     @Override
@@ -249,7 +261,12 @@ final class StandardFighter implements Fighter {
         moveVertically(velocityY * delta);
     }
 
-    /** @return vitesse horizontale de cette image : 0 en attaque ou accroupi, roulade, sinon course */
+    /**
+     * Choisit la vitesse horizontale de cette image.
+     *
+     * @param attackingThisFrame {@code true} si un coup était en cours au début de l'image, même s'il vient de finir
+     * @return 0 en attaque ou accroupi, vitesse de roulade, sinon vitesse de course
+     */
     private float horizontalSpeed(boolean attackingThisFrame) {
         if (attackingThisFrame) return 0f;
         if (isRolling()) return (facingRight ? 1f : -1f) * stats.rollSpeed();
@@ -261,6 +278,8 @@ final class StandardFighter implements Fighter {
      * Déplace en X puis colle le corps contre le mur touché, du côté d'où il arrive.
      * Un solide dans lequel le corps était déjà avant de bouger est ignoré : sinon un combattant
      * placé dans le sol serait éjecté sur le côté au lieu d'être remonté par l'axe Y.
+     *
+     * @param dx déplacement horizontal signé de cette image, en pixels
      */
     private void moveHorizontally(float dx) {
         if (dx == 0f) return;
@@ -276,6 +295,8 @@ final class StandardFighter implements Fighter {
      * Déplace en Y. En descendant, pose les pieds sur le dessus du solide ; en montant, colle la tête
      * sous le plafond. Dans les deux cas la vitesse verticale tombe à 0.
      * Une plateforme ne retient que si les pieds étaient au-dessus de son dessus avant le déplacement.
+     *
+     * @param dy déplacement vertical signé de cette image, en pixels (négatif en descente)
      */
     private void moveVertically(float dy) {
         if (dy == 0f) return;
@@ -301,19 +322,21 @@ final class StandardFighter implements Fighter {
     /**
      * Corps physique contre le décor : toujours la taille debout, quelle que soit la posture.
      * Séparé de la hurtbox pour qu'un combattant qui se relève ne puisse pas entrer dans un plafond.
+     *
      * @return corps physique à la position actuelle
      */
     private Box body() {
         return stats.standingBox().at(x, y, true);
     }
 
-    /** @return demi-largeur du corps physique, distance entre l'axe du combattant et un mur qu'il touche */
+    /** {@return demi-largeur du corps physique, distance entre l'axe du combattant et un mur qu'il touche} */
     private float bodyHalfWidth() {
         return stats.standingBox().width() / 2f;
     }
 
     /**
      * Zone du corps recalculée depuis la position et la posture actuelles, sans effet sur le jeu.
+     *
      * @return corps bas en roulade/accroupissement, corps debout sinon, y compris pendant un saut
      */
     @Override
@@ -324,7 +347,8 @@ final class StandardFighter implements Fighter {
 
     /**
      * Une seule boîte pour toute la phase active : la lame de la hauteur en cours, à la portée du personnage.
-     * @return zone de lame dans le monde pendant la phase active, ou null si elle n'est pas dangereuse
+     *
+     * @return zone de lame dans le monde pendant la phase active, ou {@code null} si elle n'est pas dangereuse
      */
     @Override
     public Box getAttackHitbox() {
@@ -337,7 +361,7 @@ final class StandardFighter implements Fighter {
         return attackSequence;
     }
 
-    /** @return true tant que les commandes doivent être ignorées après une parade. */
+    /** @return {@code true} tant que les commandes doivent être ignorées après une parade. */
     @Override
     public boolean isParryBlocked() {
         return parryRemaining > 0f;
@@ -346,6 +370,7 @@ final class StandardFighter implements Fighter {
     /**
      * Applique une décision déjà prise par CombatResolver, sans résoudre de collision ici.
      * Le coup est annulé : sa lame ne peut pas réapparaître après le blocage.
+     *
      * @param displacement recul signé (négatif vers la gauche), en pixels
      * @param duration durée de blocage en secondes
      * @param minX première abscisse autorisée pour le centre du corps
@@ -362,7 +387,7 @@ final class StandardFighter implements Fighter {
         parryRemaining = duration;
     }
 
-    /** @return true entre le coup fatal et la réapparition effective. */
+    /** @return {@code true} entre le coup fatal et la réapparition effective. */
     @Override
     public boolean isDead() {
         return dead;
@@ -382,7 +407,8 @@ final class StandardFighter implements Fighter {
 
     /**
      * Déclenche une seule mort et efface les intentions physiques en cours.
-     * @return false si le combattant était déjà mort, true pour un nouveau décès
+     *
+     * @return {@code false} si le combattant était déjà mort, {@code true} pour un nouveau décès
      */
     @Override
     public boolean die() {
@@ -397,6 +423,7 @@ final class StandardFighter implements Fighter {
      * Replace le personnage au sol, prêt à recevoir de nouvelles commandes.
      * Ne donne aucune protection : voir {@link #protect()}, réservé à la réapparition après une mort.
      * Les numéros de coups restent croissants pour ne pas réactiver un coup mémorisé par l'arbitre.
+     *
      * @param spawnX centre horizontal validé par les règles de placement
      * @param floorY surface praticable, dans les coordonnées du modèle
      * @param right orientation vers l'adversaire vivant
@@ -413,7 +440,7 @@ final class StandardFighter implements Fighter {
         protectionTimer = 0f; // la protection est donnée à part, par protect(), seulement après une mort
     }
 
-    /** @return true tant que le coup précédent recharge : un nouveau coup serait refusé. */
+    /** @return {@code true} tant que le coup précédent recharge : un nouveau coup serait refusé. */
     @Override
     public boolean isAttackCoolingDown() {
         return attackCooldownRemaining > 0f;
@@ -437,6 +464,7 @@ final class StandardFighter implements Fighter {
 
     /**
      * Maintient le corps entier dans un intervalle autorisé, indépendamment de la taille du sprite.
+     *
      * @param left bord gauche autorisé pour la hurtbox
      * @param right bord droit autorisé pour la hurtbox
      */

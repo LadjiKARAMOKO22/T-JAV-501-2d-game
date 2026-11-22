@@ -9,6 +9,6 @@ import com.thronerush.input.command.Command;
  * Le clavier et l'IA en sont deux implémentations interchangeables.
  */
 public interface Controller {
-    /** @return les commandes à appliquer pour cette image, jamais {@code null} */
+    /** {@return les commandes à appliquer pour cette image, jamais {@code null}} */
     List<Command> poll();
 }

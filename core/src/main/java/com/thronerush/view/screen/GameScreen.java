@@ -40,7 +40,9 @@ import com.thronerush.view.render.SpriteSheetRenderer;
 
 /** Écran de jeu : une manche, dans l'arène et avec les classes choisies avant le match. */
 public class GameScreen implements Screen {
+    /** Largeur de la vue du monde : un écran de l'arène, en pixels de map. */
     private static final float VIEW_WIDTH = 640f;
+    /** Hauteur de la vue du monde, en pixels de map. */
     private static final float VIEW_HEIGHT = 368f;
     /** Centre horizontal de l'écran 0 (x de 1920 à 2560 dans la map). */
     private static final float START_X = 2240f;
@@ -50,21 +52,30 @@ public class GameScreen implements Screen {
     /** Calque dessiné devant les combattants : decor_avant. */
     private static final int[] FRONT_LAYERS = {3};
 
+    /** Map Tiled chargée depuis le .tmx choisi. */
     private TiledMap map;
     /** Décor lu dans les calques « collisions » et « zones », partagé par les deux combattants. */
     private Arena arena;
+    /** Rendu des calques de tuiles. */
     private OrthogonalTiledMapRenderer mapRenderer;
+    /** Caméra du monde, centrée sur l'écran du prioritaire. */
     private OrthographicCamera camera;
+    /** Viewport du monde, à proportions fixes. */
     private FitViewport viewport;
+    /** Pinceau de sprites des combattants, propre à cet écran. */
     private SpriteBatch batch;
+    /** Combattant de J1. */
     private Fighter fighter1;
+    /** Contrôleur clavier de J1. */
     private Controller controller1;
     /** Instances indépendantes, mais classes et règles strictement communes aux deux joueurs. */
     private Fighter fighter2;
+    /** Contrôleur clavier de J2. */
     private Controller controller2;
     /** Chaque combattant et son renderer, associés à la création : J1 puis J2, dans l'ordre de dessin. */
     private List<FighterView> fighterViews;
 
+    /** Jeu, qui fournit les ressources partagées et les changements d'écran. */
     private final ThroneRushGame game;
     /** Map choisie dans l'écran de choix de map (fichier .tmx et ambiance). */
     private final MapChoice choice;
@@ -90,8 +101,12 @@ public class GameScreen implements Screen {
     private CombatSounds combatSounds;
 
     /**
+     * Prépare une manche ; les ressources ne sont chargées qu'à {@link #show()}.
+     *
+     * @param game jeu, qui fournit les ressources partagées et les changements d'écran
      * @param setup manches, classes et map choisies avant le match
      * @param series score de la série en cours, mis à jour à la fin de la manche
+     * @throws IllegalArgumentException si {@code setup} ou {@code series} vaut {@code null}
      */
     public GameScreen(ThroneRushGame game, MatchSetup setup, RoundSeries series) {
         if (setup == null || series == null) {
@@ -103,6 +118,7 @@ public class GameScreen implements Screen {
         this.choice = setup.getMap();
     }
 
+    /** Charge la map, crée les combattants, la manche, les effets et les sons, puis lance la musique de combat. */
     @Override
     public void show() {
         map = new TmxMapLoader().load(choice.getFile());
@@ -138,6 +154,7 @@ public class GameScreen implements Screen {
     /**
      * Le modèle et sa vue naissent ensemble, avec la classe choisie par le joueur.
      * Le point Tiled fournit la position : aucune abscisse de départ n'est dupliquée ici.
+     *
      * @param player joueur qui contrôle ce combattant (classe, couleur et teinte de victoire)
      * @param spawnName nom du point d'apparition dans le calque « zones »
      * @param facingRight orientation de départ
@@ -150,13 +167,22 @@ public class GameScreen implements Screen {
         return new FighterView(player, fighter, new SpriteSheetRenderer(type, player, fighter.getStats()));
     }
 
-    /** @return propriétés (x, y) d'un point d'apparition du calque « zones » */
+    /**
+     * Cherche un point d'apparition dans le calque « zones ».
+     *
+     * @param name nom du point, par exemple « spawn_p1 »
+     * @return propriétés (x, y) de ce point
+     */
     private MapProperties spawn(String name) {
         MapObject spawn = map.getLayers().get(ArenaLoader.ZONES_LAYER).getObjects().get(name);
         return spawn.getProperties();
     }
 
-    /** Joue les pas et les débuts d'attaque de chaque combattant, à gauche ou à droite selon sa position. */
+    /**
+     * Joue les pas et les débuts d'attaque de chaque combattant, à gauche ou à droite selon sa position.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     private void playFighterSounds(float delta) {
         for (FighterView view : fighterViews) {
             float pan = panOf(view.fighter().getX());
@@ -165,21 +191,41 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** Reçoit chaque coup et chaque parade de la boucle de combat. */
+    /**
+     * Reçoit chaque coup et chaque parade de la boucle de combat.
+     *
+     * @param result coup ou parade résolu
+     */
     private void onCombat(CombatResult result) {
         Gdx.app.log("Combat", result.toString());
         // L'échange a lieu entre les deux combattants : le son part de leur milieu.
         combatSounds.onCombat(result, panOf((fighter1.getX() + fighter2.getX()) / 2f));
     }
 
-    /** @return position stéréo d'une abscisse du monde : -1 au bord gauche de l'écran, 1 au bord droit */
+    /**
+     * Position stéréo d'une abscisse du monde.
+     *
+     * @param worldX abscisse dans la map
+     * @return -1 au bord gauche de l'écran, 1 au bord droit
+     */
     private float panOf(float worldX) {
         return (worldX - camera.position.x) / (VIEW_WIDTH / 2f);
     }
 
-    /** Un combattant, le joueur qui le contrôle et le renderer qui sait le dessiner. */
+    /**
+     * Un combattant, le joueur qui le contrôle et le renderer qui sait le dessiner.
+     *
+     * @param player joueur qui contrôle le combattant
+     * @param fighter modèle du combattant
+     * @param renderer vue du combattant, propriétaire de ses textures
+     */
     private record FighterView(PlayerId player, Fighter fighter, FighterRenderer renderer) { }
 
+    /**
+     * Dessine une image : entrées, simulation hors pause, cinématique éventuelle, monde puis interface.
+     *
+     * @param delta secondes écoulées depuis l'image précédente
+     */
     @Override
     public void render(float delta) {
         // F1 reste disponible en pause ; un maintien ne bascule pas le mode à chaque image.
@@ -252,13 +298,24 @@ public class GameScreen implements Screen {
         applyCommands(controller2, fighter2);
     }
 
-    /** Applique les intentions d'un contrôleur uniquement au combattant qui lui est associé. */
+    /**
+     * Applique les intentions d'un contrôleur uniquement au combattant qui lui est associé.
+     *
+     * @param controller contrôleur d'un joueur
+     * @param fighter combattant de ce joueur
+     */
     private void applyCommands(Controller controller, Fighter fighter) {
         for (Command command : controller.poll()) {
             command.execute(fighter);
         }
     }
 
+    /**
+     * Adapte les viewports à la nouvelle taille de fenêtre ; ignoré quand la fenêtre est réduite.
+     *
+     * @param width largeur de la fenêtre, en pixels
+     * @param height hauteur de la fenêtre, en pixels
+     */
     @Override
     public void resize(int width, int height) {
         // If the window is minimized on a desktop (LWJGL3) platform, width and height are 0, which causes problems.
@@ -269,22 +326,26 @@ public class GameScreen implements Screen {
         overlay.resize(width, height);
     }
 
+    /** Ouvre le menu de pause quand l'application passe en arrière-plan. */
     @Override
     public void pause() {
         // Invoked when your application is paused.
         if (overlay != null) overlay.pause();
     }
 
+    /** Ne fait rien : la partie reste en pause jusqu'au choix du joueur. */
     @Override
     public void resume() {
         // Invoked when your application is resumed after pause.
     }
 
+    /** Libère les ressources de la manche quand on quitte l'écran. */
     @Override
     public void hide() {
         dispose();
     }
 
+    /** Libère les textures, sons et la map de la manche ; sans effet si elles sont déjà libérées. */
     @Override
     public void dispose() {
         // Chaque renderer possède ses textures : il faut les libérer tous à la sortie de la partie.

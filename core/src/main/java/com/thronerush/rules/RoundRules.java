@@ -13,12 +13,20 @@ interface RoundRules {
         @Override public boolean isWaiting() { return false; }
     };
 
-    /** @param step durée du sous-pas qui vient d'être simulé, en secondes */
+    /**
+     * Appelée après chaque sous-pas de simulation des deux combattants.
+     *
+     * @param step durée du sous-pas qui vient d'être simulé, en secondes
+     */
     void afterStep(float step);
 
-    /** @param result coup ou parade que la boucle vient de résoudre */
+    /**
+     * Appelée après chaque coup ou parade résolu, avant la notification des événements.
+     *
+     * @param result coup ou parade que la boucle vient de résoudre
+     */
     void afterExchange(CombatResult result);
 
-    /** @return true si un délai en cours impose des sous-pas courts pour ne pas rater son expiration */
+    /** {@return true si un délai en cours impose des sous-pas courts pour ne pas rater son expiration} */
     boolean isWaiting();
 }

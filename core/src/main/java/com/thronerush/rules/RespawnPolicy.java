@@ -13,14 +13,19 @@ import com.thronerush.model.PlayerId;
  * simplement courir jusqu'au bout de l'arène.
  */
 final class RespawnPolicy {
+    /** Hauteur des pieds à la réapparition, celle des points de spawn de la map. */
     private final float groundY;
 
-    /** @param groundY hauteur des pieds à la réapparition (celle des points de spawn de la map) */
+    /**
+     * Fixe la hauteur de réapparition.
+     *
+     * @param groundY hauteur des pieds à la réapparition (celle des points de spawn de la map)
+     */
     RespawnPolicy(float groundY) {
         this.groundY = groundY;
     }
 
-    /** @return hauteur des pieds à la réapparition */
+    /** {@return hauteur des pieds à la réapparition} */
     float getGroundY() {
         return groundY;
     }
@@ -29,7 +34,11 @@ final class RespawnPolicy {
      * Abscisse de réapparition : bord de l'écran du côté où avance le prioritaire.
      * Comme dans {@link SafeSpawnFinder}, la marge {@link GameConfig#RESPAWN_EDGE_MARGIN} sépare le bord
      * du corps (et non son centre) du bord de l'écran : sur le dernier écran, il reste devant le trône.
+     *
+     * @param screenIndex écran courant du match
+     * @param priority joueur qui a la priorité
      * @param returning personnage replacé : la largeur de son corps debout dépend de ses stats
+     * @return axe horizontal de réapparition, dans la map
      */
     static float respawnX(int screenIndex, PlayerId priority, Fighter returning) {
         float halfWidth = GameConfig.SCREEN_WIDTH / 2f - GameConfig.RESPAWN_EDGE_MARGIN
@@ -37,7 +46,12 @@ final class RespawnPolicy {
         return Match.screenCenterX(screenIndex) + priority.getGoalDirection() * halfWidth;
     }
 
-    /** Le réapparu regarde le prioritaire, donc à l'opposé du sens où celui-ci avance. */
+    /**
+     * Le réapparu regarde le prioritaire, donc à l'opposé du sens où celui-ci avance.
+     *
+     * @param priority joueur qui a la priorité
+     * @return {@code true} si le réapparu doit regarder vers la droite
+     */
     static boolean respawnFacingRight(PlayerId priority) {
         return priority.getGoalDirection() < 0;
     }
