@@ -2,64 +2,56 @@ package com.thronerush.model;
 
 /**
  * Classes de combattant proposées avant le match. Java pur, sans LibGDX.
- * Avec les sous-classes elles-mêmes, c'est le seul endroit qui nomme {@link Knight} et {@link Spearman} :
- * le reste du jeu crée un combattant par {@link #create} et le manipule comme un {@link Fighter}.
+ * Une classe n'est qu'un identifiant et des {@link FighterStats} : tous les combattants partagent le même code
+ * ({@link StandardFighter}), et le reste du jeu les crée par {@link #create} puis les manipule
+ * comme des {@link Fighter}, sans jamais savoir de quelle classe ils sont.
  *
- * <p>Pour ajouter une classe : écrire la sous-classe d'{@link AbstractFighter}, déposer ses planches dans
- * {@code assets/characters/<id>/colour1} et {@code colour2}, puis ajouter une ligne ici.
+ * <p>Pour ajouter une classe : déposer ses planches dans {@code assets/characters/<id>/colour1}
+ * et {@code colour2}, ajouter une ligne ici, puis ses textes dans {@code view.ui.FighterLabel}
+ * (le compilateur refuse de construire le jeu tant qu'ils manquent).
  */
 public enum FighterClass {
-    KNIGHT("knight", "CHEVALIER", "+ COUPS RAPIDES", "- PORTEE COURTE", Knight::new),
-    SPEARMAN("spearman", "LANCIER", "+ LONGUE PORTEE", "- COUPS LENTS", Spearman::new);
+    /** Chevalier : coup rapide (1/12 s par image), sans recharge, portée moyenne. */
+    KNIGHT("knight", FighterStats.of(1f / 12f, 0f, 44f)),
+    /** Lancier : coup lent (1/8 s par image), recharge de 0,45 s, plus grande portée. */
+    SPEARMAN("spearman", FighterStats.of(1f / 8f, 0.45f, 55f));
 
+    /** Identifiant stable, aussi nom du dossier des sprites. */
     private final String id;
-    private final String title;
-    private final String strength;
-    private final String weakness;
-    private final Factory factory;
+    /** Vitesses, tempo, portée et corps de la classe. */
+    private final FighterStats stats;
 
-    FighterClass(String id, String title, String strength, String weakness, Factory factory) {
+    /**
+     * Associe un identifiant à des stats.
+     *
+     * @param id identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters}
+     * @param stats vitesses, tempo, portée et corps de cette classe
+     */
+    FighterClass(String id, FighterStats stats) {
         this.id = id;
-        this.title = title;
-        this.strength = strength;
-        this.weakness = weakness;
-        this.factory = factory;
+        this.stats = stats;
     }
 
     /**
      * Crée un combattant de cette classe.
+     *
      * @param x axe horizontal du personnage, lu depuis son point d'apparition
      * @param y bas de la cellule du sprite
      * @param facingRight orientation de départ
      * @param arena décor de la partie
+     * @return nouveau combattant vivant, manipulé ensuite comme un {@link Fighter}
      */
     public Fighter create(float x, float y, boolean facingRight, Arena arena) {
-        return factory.create(x, y, facingRight, arena);
+        return new StandardFighter(x, y, facingRight, arena, stats);
     }
 
-    /** @return identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters} */
+    /** {@return identifiant stable, aussi nom du dossier des sprites dans {@code assets/characters}} */
     public String getId() {
         return id;
     }
 
-    /** @return nom affiché dans l'écran de choix */
-    public String getTitle() {
-        return title;
-    }
-
-    /** @return point fort, affiché sous le personnage */
-    public String getStrength() {
-        return strength;
-    }
-
-    /** @return point faible, affiché sous le point fort */
-    public String getWeakness() {
-        return weakness;
-    }
-
-    /** Signature commune aux constructeurs des combattants concrets. */
-    @FunctionalInterface
-    private interface Factory {
-        Fighter create(float x, float y, boolean facingRight, Arena arena);
+    /** {@return vitesses, tempo, portée et corps de cette classe} */
+    public FighterStats getStats() {
+        return stats;
     }
 }

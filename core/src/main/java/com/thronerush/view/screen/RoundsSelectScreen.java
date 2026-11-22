@@ -24,19 +24,32 @@ import com.thronerush.view.ui.UiText;
  * </ul>
  */
 public class RoundsSelectScreen extends MenuScreen {
+    /** Nombres de manches proposés. */
     private static final List<Integer> OPTIONS = MatchSetup.ROUND_OPTIONS;
 
+    /** Haut de la première option. */
     private static final float OPTIONS_TOP = 250f;
+    /** Écart vertical entre deux options. */
     private static final float OPTIONS_SPACING = 34f;
+    /** Bas des cases de score de l'aperçu. */
     private static final float PIPS_Y = 128f;
+    /** Côté d'une case de score. */
     private static final float PIP_SIZE = 10f;
+    /** Écart entre deux cases de score. */
     private static final float PIP_GAP = 6f;
     /** Écart entre le centre de l'écran et la première case de chaque joueur, place du « VS ». */
     private static final float PIPS_CENTER_GAP = 30f;
 
+    /** Réglages du prochain match, partagés avec le jeu. */
     private final MatchSetup setup;
+    /** Options et entrée « Retour », pour lire l'option sous le curseur. */
     private MenuList menu;
 
+    /**
+     * Prépare l'écran du choix du nombre de manches.
+     *
+     * @param game jeu, qui fournit les réglages du match et les changements d'écran
+     */
     public RoundsSelectScreen(ThroneRushGame game) {
         super(game, "EN COMBIEN DE MANCHES ?");
         this.setup = game.getSetup();
@@ -53,12 +66,17 @@ public class RoundsSelectScreen extends MenuScreen {
         return menu;
     }
 
+    /**
+     * Enregistre le nombre de manches et passe au choix des classes.
+     *
+     * @param rounds nombre de manches choisi
+     */
     private void choose(int rounds) {
         setup.setRounds(rounds);
         game.chooseFighters();
     }
 
-    /** @return le nombre de manches sous le curseur, ou le réglage actuel si le curseur est sur « Retour » */
+    /** {@return le nombre de manches sous le curseur, ou le réglage actuel si le curseur est sur « Retour »} */
     private int highlightedRounds() {
         int selected = menu.getSelected();
         return selected < OPTIONS.size() ? OPTIONS.get(selected) : setup.getRounds();
@@ -80,7 +98,13 @@ public class RoundsSelectScreen extends MenuScreen {
         shapes.end();
     }
 
-    /** Une case de score, au même style que celles du HUD. */
+    /**
+     * Une case de score, au même style que celles du HUD.
+     *
+     * @param shapes pinceau de formes, ouvert en mode Filled
+     * @param x bord gauche de la case
+     * @param color couleur du joueur
+     */
     private void drawPip(ShapeRenderer shapes, float x, Color color) {
         shapes.setColor(Palette.TEXT_DIM);
         shapes.rect(x, PIPS_Y, PIP_SIZE, PIP_SIZE);

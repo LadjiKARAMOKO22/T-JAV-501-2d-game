@@ -35,7 +35,7 @@ class KeyControllerAttackTest {
                 pressed.add(Input.Keys.W);
                 pressed.add(Input.Keys.J);
                 held.add(Input.Keys.D);
-                Knight knight = new Knight(0f, 48f, 48f);
+                Fighter knight = Fighters.knight(0f, 48f, 48f);
                 for (Command command : controller.poll()) command.execute(knight);
                 assertEquals(height, knight.getAttackHeight());
                 assertFalse(knight.isRolling());
@@ -49,7 +49,7 @@ class KeyControllerAttackTest {
             held.clear();
             held.add(Input.Keys.D);
             pressed.add(Input.Keys.W);
-            Knight knight = new Knight(0f, 48f, 48f);
+            Fighter knight = Fighters.knight(0f, 48f, 48f);
             for (Command command : controller.poll()) command.execute(knight);
             knight.update(0.1f);
             assertTrue(knight.isRising());

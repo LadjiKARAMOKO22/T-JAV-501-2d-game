@@ -1,24 +1,15 @@
 package com.thronerush.view.screen;
 
-import java.util.EnumMap;
-import java.util.Map;
-
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.badlogic.gdx.maps.MapObject;
-import com.badlogic.gdx.maps.objects.RectangleMapObject;
-import com.badlogic.gdx.maps.tiled.TiledMap;
-import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.thronerush.model.Fighter;
 import com.thronerush.model.PlayerId;
 import com.thronerush.rules.Match;
-import com.thronerush.rules.Referee;
-import com.thronerush.rules.RespawnPolicy;
+import com.thronerush.rules.Round;
 import com.thronerush.rules.RoundSeries;
 import com.thronerush.view.ThroneRushGame;
 import com.thronerush.view.ui.Hud;
@@ -28,13 +19,14 @@ import com.thronerush.view.ui.UiText;
 
 /**
  * Tout ce qui se superpose à la partie, regroupé hors de {@link GameScreen} :
- * état de la manche ({@link Match}), HUD, menu de pause (Échap), puis manche suivante ou écran de victoire.
+ * HUD, menu de pause (Échap), cinématique de victoire, puis manche suivante ou écran de victoire.
+ * N'applique aucune règle : il lit la {@link Round} (qui a déjà compté la manche gagnée) et réagit à sa fin.
  *
  * <p>Utilisation dans {@code GameScreen} :
  * <pre>
- * show()   : overlay = new MatchOverlay(game, map, series);
+ * show()   : overlay = new MatchOverlay(game, round, series);
  * render() : overlay.handleInput();
- *            if (!overlay.isPaused()) { ...mise à jour des chevaliers...; overlay.update(delta, knight1, knight2); }
+ *            if (!overlay.isPaused()) { round.advance(delta); overlay.update(); }
  *            camera.position.x = overlay.getCameraX();
  *            ...dessin du monde...
  *            overlay.draw();
@@ -43,58 +35,44 @@ import com.thronerush.view.ui.UiText;
  * </pre>
  */
 public class MatchOverlay {
+    /** Jeu, qui fournit les ressources partagées et les changements d'écran. */
     private final ThroneRushGame game;
-    private final Match match;
-    /** Score de la série, mis à jour quand cette manche se termine. */
+    /** Manche en cours : seule source des décisions de jeu. */
+    private final Round round;
+    /** Score de la série, déjà mis à jour par la manche quand elle se termine. */
     private final RoundSeries series;
-    /** Zones « victoire » de la map, indexées par le joueur qui gagne en y entrant. */
-    private final Map<PlayerId, Rectangle> goals = new EnumMap<>(PlayerId.class);
-    /** Chutes, caméra et réapparitions (voir {@link Referee}). */
-    private final Referee referee;
+    /** Viewport fixe du HUD et du menu de pause. */
     private final FitViewport hudViewport;
+    /** HUD du match. */
     private final Hud hud;
+    /** Menu de pause : reprendre, recommencer, retour au menu. */
     private final MenuList pauseMenu;
+    /** {@code true} quand le menu de pause est ouvert. */
     private boolean paused;
     /** Temps passé dans le menu de pause, pour le clignotement de la sélection. */
     private float pauseTime;
+    /** {@code true} dès que l'écran suivant a été demandé, pour ne le demander qu'une fois. */
     private boolean nextScreenRequested;
     /** Cinématique jouée dans l'arène entre le trône atteint et la manche suivante ou l'écran de victoire. */
     private VictoryCinematic cinematic;
 
     /**
-     * @param map la map de la partie, pour lire les zones « victoire » du calque « zones »
+     * Prépare le HUD et le menu de pause d'une manche.
+     *
+     * @param game jeu, qui fournit les polices, la musique et les changements d'écran
+     * @param round manche à afficher
      * @param series score de la série en cours
      */
-    public MatchOverlay(ThroneRushGame game, TiledMap map, RoundSeries series) {
+    public MatchOverlay(ThroneRushGame game, Round round, RoundSeries series) {
         this.game = game;
+        this.round = round;
         this.series = series;
-        // Le premier kill attribuera la priorité ; la caméra commence donc au duel central.
-        this.match = new Match();
-        loadGoals(map);
-        // Les pieds réapparaissent à la hauteur du point de spawn de J1, posé sur le sol.
-        MapObject spawn = map.getLayers().get("zones").getObjects().get("spawn_p1");
-        this.referee = new Referee(match, new RespawnPolicy(spawn.getProperties().get("y", Float.class)));
         hudViewport = new FitViewport(ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT, new OrthographicCamera());
         hud = new Hud(game.getFonts(), ThroneRushGame.UI_WIDTH, ThroneRushGame.UI_HEIGHT);
         pauseMenu = new MenuList(game.getFonts().medium(), ThroneRushGame.UI_WIDTH / 2f, 200f, 32f)
                 .add("REPRENDRE", this::resume)
                 .add("RECOMMENCER", game::startMatch)
                 .add("RETOUR AU MENU", game::showMainMenu);
-    }
-
-    /** Lit les rectangles « victoire » ; leur propriété « joueur » vaut 1 ou 2. */
-    private void loadGoals(TiledMap map) {
-        for (MapObject object : map.getLayers().get("zones").getObjects()) {
-            if (!"victoire".equals(object.getName()) || !(object instanceof RectangleMapObject)) {
-                continue;
-            }
-            Integer number = object.getProperties().get("joueur", Integer.class);
-            for (PlayerId player : PlayerId.values()) {
-                if (number != null && number == player.getNumber()) {
-                    goals.put(player, ((RectangleMapObject) object).getRectangle());
-                }
-            }
-        }
     }
 
     /** Échap ouvre ou ferme la pause ; en pause, pilote le menu. À appeler au début de render(). */
@@ -110,69 +88,37 @@ public class MatchOverlay {
         }
     }
 
-    /** @return true si le jeu doit rester figé (pause ou match terminé) */
+    /** {@return true si le jeu doit rester figé (pause ou manche terminée)} */
     public boolean isPaused() {
-        return paused || match.isOver();
+        return paused || round.isOver();
+    }
+
+    /** À appeler après la simulation de l'image : lance la cinématique dès que la manche est gagnée. */
+    public void update() {
+        if (cinematic == null && round.isOver()) {
+            startCinematic(round.getMatch().getWinner());
+        }
     }
 
     /**
-     * Vérifie l'objectif après la simulation ; les minuteurs sont avancés par MatchGameplay.
+     * Annonce le gagnant de la manche, ou de la série si c'était la manche décisive.
      *
-     * @param knight1 chevalier du joueur 1
-     * @param knight2 chevalier du joueur 2 (null reste accepté pour les appels antérieurs)
+     * @param winner gagnant de la manche
      */
-    public void update(float delta, Fighter knight1, Fighter knight2) {
-        if (isPaused()) {
-            return;
-        }
-        // MatchGameplay avance déjà les minuteurs à chaque sous-pas : ne pas les compter deux fois.
-        // Chutes, caméra et replacement au changement d'écran : règles en Java pur, testées sans fenêtre.
-        referee.update(knight1, knight2);
-        PlayerId priority = match.getPriority();
-        if (priority == null) return;
-        Fighter priorityKnight = priority.select(knight1, knight2);
-        if (priorityKnight != null && hasReachedGoal(priority, priorityKnight) && match.reachGoal(priority)) {
-            endRound(priority);
-        }
-    }
-
-    /** Compte la manche au gagnant et lance sa cinématique. */
-    private void endRound(PlayerId winner) {
-        int round = series.getCurrentRound();
-        series.recordWin(winner);
+    private void startCinematic(PlayerId winner) {
         String subtitle = series.isOver()
                 ? "JOUEUR " + winner.getNumber() + " PREND LE TRONE"
-                : "MANCHE " + round + " POUR JOUEUR " + winner.getNumber();
+                : "MANCHE " + round.getNumber() + " POUR JOUEUR " + winner.getNumber();
         cinematic = new VictoryCinematic(winner, subtitle);
         game.getMusic().playVictory();
     }
 
-    /** Un joueur atteint son trône dès qu'il entre dans sa zone « victoire », ou la dépasse. */
-    private boolean hasReachedGoal(PlayerId player, Fighter knight) {
-        Rectangle goal = goals.get(player);
-        if (goal == null) {
-            return false;
-        }
-        return player.getGoalDirection() > 0
-                ? knight.getX() >= goal.x
-                : knight.getX() <= goal.x + goal.width;
-    }
-
-    /** @return abscisse du centre de l'écran où se trouve le joueur prioritaire */
+    /** {@return abscisse du centre de l'écran où se trouve le joueur prioritaire} */
     public float getCameraX() {
-        return Match.screenCenterX(match.getCurrentScreen());
+        return Match.screenCenterX(round.getMatch().getCurrentScreen());
     }
 
-    public Match getMatch() {
-        return match;
-    }
-
-    /** @return zones « victoire » lues dans la map, par joueur (lecture seule) */
-    public Map<PlayerId, Rectangle> getGoals() {
-        return java.util.Collections.unmodifiableMap(goals);
-    }
-
-    /** @return la cinématique de victoire en cours, ou null tant que la manche n'est pas terminée */
+    /** {@return la cinématique de victoire en cours, ou null tant que la manche n'est pas terminée} */
     public VictoryCinematic getCinematic() {
         return cinematic;
     }
@@ -197,12 +143,18 @@ public class MatchOverlay {
             }
             return;
         }
-        hud.draw(batch, shapes, match, series);
+        hud.draw(batch, shapes, round.getMatch(), series);
         if (paused) {
             drawPauseMenu(batch, shapes);
         }
     }
 
+    /**
+     * Voile sombre, titre « PAUSE » et menu.
+     *
+     * @param batch pinceau de sprites, fermé
+     * @param shapes pinceau de formes, fermé
+     */
     private void drawPauseMenu(SpriteBatch batch, ShapeRenderer shapes) {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -221,17 +173,24 @@ public class MatchOverlay {
 
     /** Ouvre le menu de pause (aussi appelé quand la fenêtre est réduite). */
     public void pause() {
-        if (!match.isOver()) {
+        if (!round.isOver()) {
             paused = true;
             pauseTime = 0f;
             pauseMenu.setSelected(0);
         }
     }
 
+    /** Ferme le menu de pause ; la partie reprend à l'image suivante. */
     public void resume() {
         paused = false;
     }
 
+    /**
+     * Adapte le viewport du HUD à la nouvelle taille de fenêtre.
+     *
+     * @param width largeur de la fenêtre, en pixels
+     * @param height hauteur de la fenêtre, en pixels
+     */
     public void resize(int width, int height) {
         hudViewport.update(width, height, true);
     }

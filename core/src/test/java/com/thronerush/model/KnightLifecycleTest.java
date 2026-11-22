@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class KnightLifecycleTest {
     /** Le décès efface la lame active et rejette toutes les intentions, même après plusieurs secondes. */
     @Test void deathIsIdempotentAndLocksEveryAction() {
-        Knight knight = new Knight(100f, 48f, 48f);
+        Fighter knight = Fighters.knight(100f, 48f, 48f);
         knight.attack(AttackHeight.MID);
-        knight.update(Knight.STATS.attackFrameDuration());
+        knight.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
         assertNotNull(knight.getAttackHitbox());
         assertTrue(knight.die());
         knight.update(0.2f);
@@ -30,7 +30,7 @@ class KnightLifecycleTest {
 
     /** La réapparition supprime les actions obsolètes mais conserve la numérotation des coups. */
     @Test void respawnResetsMotionAttackDeathAndParryThenAcceptsFreshActions() {
-        Knight knight = new Knight(100f, 48f, 48f);
+        Fighter knight = Fighters.knight(100f, 48f, 48f);
         knight.attack(AttackHeight.LOW);
         long sequence = knight.getAttackSequence();
         knight.applyParry(-24f, 0.3f, 0f, 1000f);

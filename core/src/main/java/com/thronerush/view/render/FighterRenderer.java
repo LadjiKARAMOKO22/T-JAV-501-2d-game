@@ -11,6 +11,8 @@ import com.thronerush.model.Fighter;
  */
 public interface FighterRenderer extends Disposable {
     /**
+     * Dessine le combattant pour cette image et fait avancer son animation.
+     *
      * @param batch batch déjà ouvert, projeté dans le repère du monde
      * @param delta temps d'animation de cette image, 0 en pause
      * @param fighter combattant à dessiner, pieds posés sur sa position

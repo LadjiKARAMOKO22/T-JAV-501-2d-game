@@ -12,9 +12,9 @@ import com.thronerush.model.Arena;
 import com.thronerush.model.AttackHeight;
 import com.thronerush.model.Box;
 import com.thronerush.model.Fighter;
-import com.thronerush.model.Knight;
+import com.thronerush.model.FighterClass;
+import com.thronerush.model.Fighters;
 import com.thronerush.model.PlayerId;
-import com.thronerush.model.TestFighter;
 
 /** Les règles acceptent n'importe quel Fighter : la portée vient des stats, pas d'un test de type. */
 class OtherFighterRulesTest {
@@ -24,34 +24,34 @@ class OtherFighterRulesTest {
 
     /** Même placement : le chevalier n'atteint pas sa cible, la lame deux fois plus longue la touche. */
     @Test void longerReachHitsWhereTheKnightMisses() {
-        assertEquals(CombatResult.Type.NONE, midAttackAt70Pixels(new Knight(2200f, 48f, true, ARENA)).type());
+        assertEquals(CombatResult.Type.NONE, midAttackAt70Pixels(Fighters.knight(2200f, 48f, true, ARENA)).type());
 
-        CombatResult result = midAttackAt70Pixels(new TestFighter(2200f, 48f, true, ARENA));
+        CombatResult result = midAttackAt70Pixels(Fighters.longReach(2200f, 48f, true, ARENA));
         assertEquals(CombatResult.Type.HIT, result.type());
         assertEquals(PlayerId.P1, result.attacker());
     }
 
-    @Test void matchGameplayKillsAndRespawnsAgainstAnotherFighter() {
-        Fighter spear = new TestFighter(2200f, 48f, true, ARENA);
-        Fighter knight = new Knight(2270f, 48f, false, ARENA);
+    @Test void deathRulesKillAndRespawnAgainstAnotherFighter() {
+        Fighter spear = Fighters.longReach(2200f, 48f, true, ARENA);
+        Fighter knight = Fighters.knight(2270f, 48f, false, ARENA);
         Match match = new Match();
-        MatchGameplay gameplay = new MatchGameplay(match, spear, knight, List.of(FLOOR), List.of(), WIDTH);
+        DeathRules deaths = new DeathRules(match, spear, knight, List.of(FLOOR), List.of(), new RespawnPolicy(48f));
         spear.attack(AttackHeight.MID);
-        spear.update(1.5f * Knight.STATS.attackFrameDuration());
+        spear.update(1.5f * FighterClass.KNIGHT.getStats().attackFrameDuration());
 
-        assertTrue(gameplay.handleCombat(new CombatResolver().resolve(spear, knight)));
+        assertTrue(deaths.handleCombat(new CombatResolver().resolve(spear, knight)));
         assertTrue(knight.isDead());
         assertEquals(PlayerId.P1, match.getPriority());
-        gameplay.update(1f);
+        deaths.update(1f);
         assertFalse(knight.isDead());
         assertEquals(RespawnPolicy.respawnX(match.getCurrentScreen(), PlayerId.P1, knight), knight.getX());
     }
 
     /** Le défenseur, un chevalier immobile, a sa hurtbox de 2260 à 2280. */
     private static CombatResult midAttackAt70Pixels(Fighter attacker) {
-        Fighter defender = new Knight(2270f, 48f, false, ARENA);
+        Fighter defender = Fighters.knight(2270f, 48f, false, ARENA);
         attacker.attack(AttackHeight.MID);
-        attacker.update(1.5f * Knight.STATS.attackFrameDuration());
+        attacker.update(1.5f * FighterClass.KNIGHT.getStats().attackFrameDuration());
         return new CombatResolver().resolve(attacker, defender);
     }
 }

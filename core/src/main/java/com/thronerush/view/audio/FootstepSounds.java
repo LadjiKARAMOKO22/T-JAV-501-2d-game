@@ -20,26 +20,40 @@ import com.thronerush.model.Fighter;
  * Le son est placé à gauche ou à droite selon la position du combattant à l'écran.
  */
 public class FootstepSounds {
+    /** Dossier des sons de déplacement, relatif au dossier assets. */
     private static final String FOLDER = "music/sounds_effects/movement/";
     /** Pas sur sol dur : footstep_concrete_000.ogg à footstep_concrete_004.ogg. */
     private static final String FILE_PATTERN = "footstep_concrete_%03d.ogg";
+    /** Nombre de fichiers de pas. */
     private static final int FILE_COUNT = 5;
 
+    /** Secondes entre deux pas en course. */
     private static final float RUN_INTERVAL = 0.3f;
+    /** Secondes entre deux pas accroupi. */
     private static final float CROUCH_INTERVAL = 0.45f;
+    /** Volume de base d'un pas de course. */
     private static final float RUN_VOLUME = 0.35f;
+    /** Volume de base d'un pas accroupi. */
     private static final float CROUCH_VOLUME = 0.2f;
+    /** Volume de base de la retombée au sol. */
     private static final float LANDING_VOLUME = 0.5f;
     /** Variation de hauteur autour de 1 (1 = hauteur d'origine). */
     private static final float PITCH_SPREAD = 0.1f;
 
+    /** Réglages du joueur ; le volume des effets est relu à chaque pas. */
     private final AudioSettings settings;
+    /** Sons de pas chargés, un par fichier. */
     private final Sound[] steps = new Sound[FILE_COUNT];
     /** État propre à chaque combattant : les deux joueurs ont leur propre rythme. */
     private final Map<Fighter, Walker> walkers = new IdentityHashMap<>();
+    /** Index du dernier fichier joué, pour ne pas le rejouer deux fois de suite ; -1 au départ. */
     private int lastIndex = -1;
 
-    /** @param settings réglages du joueur ; le volume des effets est relu à chaque pas */
+    /**
+     * Charge les sons de pas.
+     *
+     * @param settings réglages du joueur ; le volume des effets est relu à chaque pas
+     */
     public FootstepSounds(AudioSettings settings) {
         this.settings = settings;
         for (int i = 0; i < FILE_COUNT; i++) {
@@ -49,6 +63,7 @@ public class FootstepSounds {
 
     /**
      * À appeler à chaque image de jeu (pas en pause).
+     *
      * @param fighter combattant à écouter
      * @param delta temps écoulé depuis l'image précédente
      * @param pan position stéréo, de -1 (gauche) à 1 (droite)
@@ -83,6 +98,12 @@ public class FootstepSounds {
         }
     }
 
+    /**
+     * Joue un pas au hasard, jamais le même fichier deux fois de suite ; rien si le volume des effets est nul.
+     *
+     * @param volume volume de base, avant le réglage du joueur
+     * @param pan position stéréo, ramenée entre -1 et 1
+     */
     private void play(float volume, float pan) {
         float finalVolume = volume * settings.effectsVolume();
         if (finalVolume <= 0f) return;
@@ -93,16 +114,23 @@ public class FootstepSounds {
         steps[index].play(finalVolume, pitch, MathUtils.clamp(pan, -1f, 1f));
     }
 
+    /** Libère les sons de pas. */
     public void dispose() {
         for (Sound sound : steps) sound.dispose();
     }
 
     /** Mémoire d'un combattant entre deux images. */
     private static final class Walker {
+        /** {@code true} si le combattant était au sol à l'image précédente, pour détecter la retombée. */
         boolean wasOnGround;
         /** Secondes avant le prochain pas ; 0 ou moins = pas immédiat. */
         float cooldown;
 
+        /**
+         * Commence la mémoire d'un combattant.
+         *
+         * @param onGround {@code true} s'il est au sol à sa première image
+         */
         Walker(boolean onGround) {
             this.wasOnGround = onGround;
         }

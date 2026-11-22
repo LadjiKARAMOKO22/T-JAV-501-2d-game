@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class KnightBoxesTest {
     /** Le corps garde son ancrage et adopte seulement la hauteur de la posture courante. */
     @Test void bodyDimensionsAndPostures() {
-        Knight knight = new Knight(-30f, 48f, 48f);
+        Fighter knight = Fighters.knight(-30f, 48f, 48f);
         assertEquals(new Box(-40f, 48f, 20f, 36f), knight.getHurtbox());
         knight.crouch(true);
         assertEquals(new Box(-40f, 48f, 20f, 22f), knight.getHurtbox());
@@ -21,7 +21,7 @@ class KnightBoxesTest {
 
     /** Le corps suit la position réelle du saut et reste centré après retournement. */
     @Test void bodyTracksMovementJumpAndFacing() {
-        Knight knight = new Knight(100f, 48f, 48f);
+        Fighter knight = Fighters.knight(100f, 48f, 48f);
         knight.move(-1);
         knight.jump();
         knight.update(0.1f);
@@ -35,12 +35,12 @@ class KnightBoxesTest {
     /** Les limites sont testées juste avant, exactement à, et juste après chaque frontière. */
     @Test void hitboxesFollowExistingPhasesAtBoundaries() {
         for (AttackHeight height : AttackHeight.values()) {
-            float start = (height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration();
-            float end = start + 2 * Knight.STATS.attackFrameDuration();
+            float start = (height == AttackHeight.HIGH ? 2 : 1) * FighterClass.KNIGHT.getStats().attackFrameDuration();
+            float end = start + 2 * FighterClass.KNIGHT.getStats().attackFrameDuration();
             for (float time : new float[]{0f, Math.nextDown(start), start, Math.nextUp(start),
-                    start + Knight.STATS.attackFrameDuration(), Math.nextDown(end), end,
-                    Math.nextUp(end), height.getDuration(Knight.STATS.attackFrameDuration()), height.getDuration(Knight.STATS.attackFrameDuration()) + 1f}) {
-                Knight knight = new Knight(100f, 48f, 48f);
+                    start + FighterClass.KNIGHT.getStats().attackFrameDuration(), Math.nextDown(end), end,
+                    Math.nextUp(end), height.getDuration(FighterClass.KNIGHT.getStats().attackFrameDuration()), height.getDuration(FighterClass.KNIGHT.getStats().attackFrameDuration()) + 1f}) {
+                Fighter knight = Fighters.knight(100f, 48f, 48f);
                 assertNull(knight.getAttackHitbox());
                 knight.attack(height);
                 knight.update(time);
@@ -50,15 +50,15 @@ class KnightBoxesTest {
         }
     }
 
-    /** Les deux images actives ont des données distinctes ; le miroir conserve dimensions et Y. */
+    /** La lame reste la même sur les deux images actives ; le miroir conserve dimensions et Y. */
     @Test void activeFramesAndHorizontalMirror() {
         for (AttackHeight height : AttackHeight.values()) {
-            Knight right = new Knight(100f, 48f, 48f);
-            Knight left = new Knight(-100f, 48f, 48f);
+            Fighter right = Fighters.knight(100f, 48f, 48f);
+            Fighter left = Fighters.knight(-100f, 48f, 48f);
             left.move(-1);
             right.attack(height);
             left.attack(height);
-            float start = (height == AttackHeight.HIGH ? 2 : 1) * Knight.STATS.attackFrameDuration();
+            float start = (height == AttackHeight.HIGH ? 2 : 1) * FighterClass.KNIGHT.getStats().attackFrameDuration();
             right.update(start);
             left.update(start);
             Box first = right.getAttackHitbox();
@@ -70,8 +70,8 @@ class KnightBoxesTest {
             assertEquals(first.height(), mirrored.height());
             assertTrue(first.x() >= right.getX());
             assertTrue(mirrored.x() + mirrored.width() <= left.getX());
-            right.update(Knight.STATS.attackFrameDuration());
-            assertNotEquals(first, right.getAttackHitbox());
+            right.update(FighterClass.KNIGHT.getStats().attackFrameDuration());
+            assertEquals(first, right.getAttackHitbox());
             // Lire les boîtes ne doit jamais faire avancer le coup.
             float elapsed = right.getAttackElapsed();
             right.getHurtbox();

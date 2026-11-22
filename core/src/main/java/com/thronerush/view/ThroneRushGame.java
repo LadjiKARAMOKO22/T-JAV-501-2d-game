@@ -42,23 +42,30 @@ import com.thronerush.view.ui.MenuBackground;
  * </pre>
  */
 public class ThroneRushGame extends Game {
-    /** Taille du repère des menus et du HUD : la même que la vue du jeu (un écran de l'arène). */
+    /** Largeur du repère des menus et du HUD : la même que la vue du jeu (un écran de l'arène). */
     public static final float UI_WIDTH = 640f;
+    /** Hauteur du repère des menus et du HUD. */
     public static final float UI_HEIGHT = 368f;
     /** Fichier de préférences LibGDX où sont sauvegardées les touches. */
     private static final String PREFERENCES_NAME = "thronerush-controls";
     /** Fichier de préférences LibGDX où sont sauvegardés les réglages du son. */
     private static final String AUDIO_PREFERENCES_NAME = "thronerush-audio";
 
+    /** Pinceau de sprites partagé par tous les écrans. */
     private SpriteBatch batch;
+    /** Pinceau de formes partagé par tous les écrans. */
     private ShapeRenderer shapes;
+    /** Polices du jeu, générées une fois au lancement. */
     private Fonts fonts;
+    /** Fond animé commun à tous les menus. */
     private MenuBackground menuBackground;
     /** Musique de fond, partagée par tous les écrans pour ne pas couper entre deux menus. */
     private MusicPlayer music;
+    /** Sauvegarde des réglages du son. */
     private AudioSettingsStore audioSettingsStore;
     /** Unique jeu de réglages du son : lu par la musique et les effets, modifié par l'écran des paramètres. */
     private AudioSettings audioSettings;
+    /** Sauvegarde des touches. */
     private KeyBindingsStore keyBindingsStore;
     /** Unique table des touches : lue par les contrôleurs en partie, modifiée par l'écran des contrôles. */
     private KeyBindings keyBindings;
@@ -69,6 +76,11 @@ public class ThroneRushGame extends Game {
     /** Score de la série en cours, créé à chaque nouveau match. */
     private RoundSeries series;
 
+    /** Crée le jeu ; les ressources ne sont chargées qu'à {@link #create()}, une fois OpenGL prêt. */
+    public ThroneRushGame() {
+    }
+
+    /** Charge les ressources communes et les réglages sauvegardés, puis ouvre le menu principal. */
     @Override
     public void create() {
         batch = new SpriteBatch();
@@ -83,6 +95,7 @@ public class ThroneRushGame extends Game {
         setScreen(new MainMenuScreen(this));
     }
 
+    /** Change d'écran si un changement est en attente, puis dessine l'écran courant. */
     @Override
     public void render() {
         // Le changement d'écran est différé : l'écran courant libère ses ressources dans hide(),
@@ -95,11 +108,16 @@ public class ThroneRushGame extends Game {
         super.render();
     }
 
-    /** Demande l'affichage d'un écran au début de la prochaine image. */
+    /**
+     * Demande l'affichage d'un écran au début de la prochaine image.
+     *
+     * @param screen écran à afficher
+     */
     public void changeScreen(Screen screen) {
         pendingScreen = screen;
     }
 
+    /** Ouvre le menu principal. */
     public void showMainMenu() {
         changeScreen(new MainMenuScreen(this));
     }
@@ -130,52 +148,66 @@ public class ThroneRushGame extends Game {
         changeScreen(new GameScreen(this, setup, series));
     }
 
-    /** @return les réglages du prochain match, modifiés par les écrans d'avant-match */
+    /** {@return les réglages du prochain match, modifiés par les écrans d'avant-match} */
     public MatchSetup getSetup() {
         return setup;
     }
 
+    /** Ouvre l'écran de changement des touches. */
     public void showControls() {
         changeScreen(new ControlsScreen(this));
     }
 
+    /** Ouvre l'écran des réglages du son. */
     public void showSettings() {
         changeScreen(new SettingsScreen(this));
     }
 
+    /** Ouvre l'écran des crédits. */
     public void showCredits() {
         changeScreen(new CreditsScreen(this));
     }
 
-    /** @param finished série terminée, qui désigne le vainqueur et le score final */
+    /**
+     * Ouvre l'écran de victoire de la série.
+     *
+     * @param finished série terminée, qui désigne le vainqueur et le score final
+     */
     public void showVictory(RoundSeries finished) {
         changeScreen(new VictoryScreen(this, finished));
     }
 
+    /** Ferme l'application. */
     public void quit() {
         Gdx.app.exit();
     }
 
+    /** {@return pinceau de sprites partagé ; les écrans ne doivent pas le libérer} */
     public SpriteBatch getBatch() {
         return batch;
     }
 
+    /** {@return pinceau de formes partagé ; les écrans ne doivent pas le libérer} */
     public ShapeRenderer getShapes() {
         return shapes;
     }
 
+    /** {@return polices du jeu} */
     public Fonts getFonts() {
         return fonts;
     }
 
+    /** {@return fond animé des menus} */
     public MenuBackground getMenuBackground() {
         return menuBackground;
     }
 
+    /** {@return musique de fond, partagée par tous les écrans} */
     public MusicPlayer getMusic() {
         return music;
     }
 
+    /** {@return unique jeu de réglages du son, modifiable par l'écran des paramètres} */
     public AudioSettings getAudioSettings() {
         return audioSettings;
     }
@@ -186,6 +218,7 @@ public class ThroneRushGame extends Game {
         audioSettingsStore.save(audioSettings);
     }
 
+    /** {@return unique table des touches, lue par les contrôleurs et modifiée par l'écran des contrôles} */
     public KeyBindings getKeyBindings() {
         return keyBindings;
     }
@@ -195,6 +228,7 @@ public class ThroneRushGame extends Game {
         keyBindingsStore.save(keyBindings);
     }
 
+    /** Libère l'écran courant, un écran en attente et toutes les ressources communes. */
     @Override
     public void dispose() {
         super.dispose(); // appelle hide() sur l'écran courant, qui libère ses propres ressources

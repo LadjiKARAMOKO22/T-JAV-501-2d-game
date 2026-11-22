@@ -69,13 +69,13 @@ class TerrainRespawnTest {
                 float center = Match.screenCenterX(screen);
                 Match match = new Match(killer);
                 match.followPriority(center);
-                Knight a = new Knight(center, 48f, 48f);
-                Knight b = new Knight(center + 30f, 48f, 48f, false);
-                MatchGameplay gameplay = new MatchGameplay(match, a, b, solids, hazards, 4480f);
-                gameplay.handleCombat(new CombatResult(CombatResult.Type.HIT, killer,
+                Fighter a = Fighters.knight(center, 48f, 48f);
+                Fighter b = Fighters.knight(center + 30f, 48f, 48f, false);
+                DeathRules deaths = new DeathRules(match, a, b, solids, hazards, new RespawnPolicy(48f));
+                deaths.handleCombat(new CombatResult(CombatResult.Type.HIT, killer,
                         killer.opponent(), AttackHeight.MID, AttackHeight.MID));
-                gameplay.update(1f);
-                Knight returning = killer == PlayerId.P1 ? b : a;
+                deaths.update(1f);
+                Fighter returning = killer == PlayerId.P1 ? b : a;
                 assertFalse(returning.isDead(), map + " écran=" + screen + " prioritaire=" + killer);
                 assertEquals(screen, Match.screenIndexAt(returning.getX()));
                 for (Box solid : solids) assertFalse(returning.getHurtbox().overlaps(solid));

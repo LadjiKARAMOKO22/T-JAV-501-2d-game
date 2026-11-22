@@ -14,32 +14,57 @@ import com.badlogic.gdx.audio.Music;
  * Les pistes sont lues en streaming ({@link Music}) : seules quelques secondes sont en mémoire.
  */
 public class MusicPlayer {
+    /** Thème des menus, joué en boucle. */
     private static final String MENU_THEME = "music/theme/Woodland Fantasy.mp3";
+    /** Thèmes de combat, enchaînés à tour de rôle pendant le match. */
     private static final String[] BATTLE_THEMES = {
             "music/theme/battle_theme_regular.mp3",
             "music/theme/Iron_March_of_Kings.mp3",
     };
+    /** Fanfare de victoire, jouée une fois. */
     private static final String VICTORY_FANFARE =
             "music/sounds_effects/emand_edroff-victory-bell-success-fanfare-576275.mp3";
 
+    /** Volume de base du menu et des thèmes de combat. */
     private static final float MUSIC_VOLUME = 0.5f;
+    /** Volume de base de la fanfare. */
     private static final float FANFARE_VOLUME = 0.8f;
 
-    private enum Mode { NONE, MENU, MATCH, VICTORY }
+    /** Piste demandée en dernier. */
+    private enum Mode {
+        /** Aucune musique lancée. */
+        NONE,
+        /** Thème des menus. */
+        MENU,
+        /** Thèmes de combat. */
+        MATCH,
+        /** Fanfare de victoire. */
+        VICTORY
+    }
 
+    /** Réglages du joueur ; relus par {@link #applyVolume()}. */
     private final AudioSettings settings;
+    /** Thème des menus. */
     private final Music menu;
+    /** Thèmes de combat, dans l'ordre de {@link #BATTLE_THEMES}. */
     private final Music[] battle;
+    /** Fanfare de victoire. */
     private final Music victory;
 
+    /** Piste demandée en dernier. */
     private Mode mode = Mode.NONE;
+    /** Piste en cours de lecture, ou {@code null} avant la première. */
     private Music current;
     /** Index du thème de combat en cours ; le suivant prend le relais quand il se termine. */
     private int battleIndex;
     /** Le menu a été demandé pendant la fanfare : il démarrera quand elle sera finie. */
     private boolean menuAfterVictory;
 
-    /** @param settings réglages du joueur ; relus par {@link #applyVolume()} après chaque changement */
+    /**
+     * Charge toutes les pistes en streaming et applique le volume.
+     *
+     * @param settings réglages du joueur ; relus par {@link #applyVolume()} après chaque changement
+     */
     public MusicPlayer(AudioSettings settings) {
         this.settings = settings;
         menu = load(MENU_THEME);
@@ -73,6 +98,12 @@ public class MusicPlayer {
         victory.setVolume(FANFARE_VOLUME * level);
     }
 
+    /**
+     * Ouvre une piste en streaming.
+     *
+     * @param path chemin du fichier, relatif au dossier assets
+     * @return piste prête à jouer
+     */
     private static Music load(String path) {
         return Gdx.audio.newMusic(Gdx.files.internal(path));
     }
@@ -101,6 +132,7 @@ public class MusicPlayer {
         switchTo(Mode.VICTORY, victory);
     }
 
+    /** Enchaîne le thème de combat suivant quand le précédent se termine, seulement pendant un match. */
     private void nextBattleTheme() {
         if (mode != Mode.MATCH) return;
         battleIndex = (battleIndex + 1) % battle.length;
@@ -108,6 +140,12 @@ public class MusicPlayer {
         current.play();
     }
 
+    /**
+     * Arrête la piste en cours et lance la suivante.
+     *
+     * @param next nouveau mode
+     * @param track piste à lancer
+     */
     private void switchTo(Mode next, Music track) {
         if (current != null) current.stop();
         mode = next;
@@ -115,6 +153,7 @@ public class MusicPlayer {
         current.play();
     }
 
+    /** Libère toutes les pistes. */
     public void dispose() {
         menu.dispose();
         for (Music music : battle) music.dispose();

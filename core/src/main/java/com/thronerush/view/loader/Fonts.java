@@ -13,14 +13,21 @@ import com.badlogic.gdx.utils.Disposable;
  * Les tailles sont des multiples de 8 pour que la police « Press Start 2P » reste nette.
  */
 public class Fonts implements Disposable {
+    /** Police pixel embarquée, relative au dossier assets. */
     private static final String FONT_PATH = "fonts/PressStart2P-Regular.ttf";
+    /** Couleur de l'ombre portée des textes. */
     private static final Color SHADOW = new Color(0f, 0f, 0f, 0.75f);
 
+    /** Police 8 px. */
     private final BitmapFont small;
+    /** Police 16 px. */
     private final BitmapFont medium;
+    /** Police 24 px. */
     private final BitmapFont large;
+    /** Police 32 px. */
     private final BitmapFont title;
 
+    /** Génère les quatre tailles de police ; à appeler une fois le contexte OpenGL prêt. */
     public Fonts() {
         FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal(FONT_PATH));
         try {
@@ -34,6 +41,14 @@ public class Fonts implements Disposable {
         }
     }
 
+    /**
+     * Génère une taille de police nette, sans anticrénelage.
+     *
+     * @param generator générateur FreeType de la police
+     * @param size taille en pixels, multiple de 8
+     * @param shadowOffset décalage de l'ombre, en pixels
+     * @return police prête à l'emploi
+     */
     private static BitmapFont generate(FreeTypeFontGenerator generator, int size, int shadowOffset) {
         FreeTypeFontParameter parameter = new FreeTypeFontParameter();
         parameter.size = size;
@@ -49,22 +64,22 @@ public class Fonts implements Disposable {
         return font;
     }
 
-    /** Police 8 px : indications, HUD. */
+    /** {@return police 8 px : indications, HUD} */
     public BitmapFont small() {
         return small;
     }
 
-    /** Police 16 px : entrées de menu. */
+    /** {@return police 16 px : entrées de menu} */
     public BitmapFont medium() {
         return medium;
     }
 
-    /** Police 24 px : titres d'écran, « PAUSE ». */
+    /** {@return police 24 px : titres d'écran, « PAUSE »} */
     public BitmapFont large() {
         return large;
     }
 
-    /** Police 32 px : titre du jeu, « FIGHT ». */
+    /** {@return police 32 px : titre du jeu, « FIGHT »} */
     public BitmapFont title() {
         return title;
     }

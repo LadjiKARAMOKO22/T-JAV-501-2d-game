@@ -4,17 +4,37 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.thronerush.view.ThroneRushGame;
 
-/** Launches the desktop (LWJGL3) application. */
+/** Lance l'application de bureau (LWJGL3). */
 public class Lwjgl3Launcher {
+    /** Point d'entrée seul : aucune instance. */
+    private Lwjgl3Launcher() {
+    }
+
+    /**
+     * Point d'entrée du jeu sur ordinateur. Sur macOS (et Linux avec NVIDIA), relance d'abord une JVM
+     * avec les bons réglages, puis ouvre la fenêtre.
+     *
+     * @param args arguments de la ligne de commande, non utilisés
+     */
     public static void main(String[] args) {
         if (StartupHelper.startNewJvmIfRequired()) return; // This handles macOS support and helps on Windows.
         createApplication();
     }
 
+    /**
+     * Ouvre la fenêtre et démarre la boucle de jeu ; ne rend la main qu'à la fermeture.
+     *
+     * @return l'application LWJGL3 créée
+     */
     private static Lwjgl3Application createApplication() {
         return new Lwjgl3Application(new ThroneRushGame(), getDefaultConfiguration());
     }
 
+    /**
+     * Réglages de la fenêtre : titre, synchronisation verticale, taille 1280×736, tampon sans alpha et icônes.
+     *
+     * @return la configuration utilisée par {@link #createApplication()}
+     */
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("Throne Rush");

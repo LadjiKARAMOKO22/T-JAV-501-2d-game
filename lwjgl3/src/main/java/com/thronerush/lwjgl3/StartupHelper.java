@@ -42,16 +42,20 @@ import java.util.Locale;
  *  LWJGL3 to work on Linux with NVIDIA GPUs.</li>
  * </ul>
  * <a href="https://jvm-gaming.org/t/starting-jvm-on-mac-with-xstartonfirstthread-programmatically/57547">Based on this java-gaming.org post by kappa</a>
+ *
  * @author damios
  */
 public class StartupHelper {
 
+	/** Utility class: no instances. */
 	private StartupHelper() {}
 
+	/** System property set on the child JVM, so that it never tries to spawn another one. */
 	private static final String JVM_RESTARTED_ARG = "jvmIsRestarted";
 
 	/**
 	 * Must only be called on Linux. Check OS first (or use short-circuit evaluation)!
+	 *
 	 * @return whether NVIDIA drivers are present on Linux.
 	 */
 	public static boolean isLinuxNvidia() {
@@ -76,6 +80,7 @@ public class StartupHelper {
 	 * 	 // ... The rest of main() goes here, as normal.
 	 * }
 	 * </code></pre>
+	 *
 	 * @return whether a child JVM process was spawned or not.
 	 */
 	public static boolean startNewJvmIfRequired() {
@@ -97,6 +102,7 @@ public class StartupHelper {
 	 * 	 // ... The rest of main() goes here, as normal.
 	 * }
 	 * </code></pre>
+	 *
 	 * @param inheritIO whether I/O should be inherited in the child JVM process. Please note that enabling this will
 	 *                  block the thread until the child JVM process stops executing.
 	 * @return whether a child JVM process was spawned or not.
@@ -128,8 +134,11 @@ public class StartupHelper {
 		return startNewJvm0(/*isMac =*/ false, inheritIO);
 	}
 
+	/** Error shown on macOS when no java executable can be found to restart the JVM. */
 	private static final String MAC_JRE_ERR_MSG = "A Java installation could not be found. If you are distributing this app with a bundled JRE, be sure to set the '-XstartOnFirstThread' argument manually!";
+	/** Error shown on Linux (NVIDIA) when no java executable can be found to restart the JVM. */
 	private static final String LINUX_JRE_ERR_MSG = "A Java installation could not be found. If you are distributing this app with a bundled JRE, be sure to set the environment variable '__GL_THREADED_OPTIMIZATIONS' to '0'!";
+	/** Error shown when a child JVM tries to spawn yet another JVM. */
 	private static final String CHILD_LOOP_ERR_MSG = "The current JVM process is a spawned child JVM process, but StartupHelper has attempted to spawn another child JVM process! This is a broken state, and should not normally happen! Your game may crash or not function properly!";
 
 	/**
@@ -138,7 +147,8 @@ public class StartupHelper {
 	 * All {@link System#getenv() Environment Variables} are copied to the child JVM process (if it is spawned), as
 	 * specified by {@link ProcessBuilder#environment()}; the same applies for
 	 * {@link System#getProperties() System Properties}.
-	 * @param isMac whether the current OS is macOS. If this is `false` then the current OS is assumed to be Linux (and
+	 *
+	 * @param isMac whether the current OS is macOS. If this is `{@code false}` then the current OS is assumed to be Linux (and
 	 *             an immediate check for NVIDIA drivers is performed).
 	 * @param inheritIO whether I/O should be inherited in the child JVM process. Please note that enabling this will
 	 *                 block the thread until the child JVM process stops executing.
@@ -215,11 +225,23 @@ public class StartupHelper {
 		return true;
 	}
 
+	/**
+	 * Picks the error message matching the operating system.
+	 *
+	 * @param isMac {@code true} on macOS, {@code false} on Linux
+	 * @return the message explaining how to set the required JVM option by hand
+	 */
 	private static String getJreErrMsg(boolean isMac) {
 		if (isMac) return MAC_JRE_ERR_MSG;
 		else return LINUX_JRE_ERR_MSG;
 	}
 
+	/**
+	 * Reads the identifier of the current process through the native C library.
+	 *
+	 * @param isMac {@code true} on macOS, {@code false} on Linux
+	 * @return the PID of the running JVM
+	 */
 	private static long getProcessID(boolean isMac) {
 		if (isMac) return LibC.getpid();
 		else return UNISTD.getpid();
